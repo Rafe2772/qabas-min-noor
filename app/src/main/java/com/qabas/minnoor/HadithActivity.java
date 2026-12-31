@@ -4,13 +4,13 @@ package com.qabas.minnoor;
 import android.app.*;
 import android.os.*;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.*;
 import android.widget.*;
 import android.text.TextUtils;
-
+import android.content.*;
 import org.json.*;
-
 import java.net.*;
 import java.io.*;
 import java.util.concurrent.*;
@@ -20,9 +20,10 @@ public class HadithActivity extends Activity {
     static final int NAVY = Color.rgb(27, 42, 74);
     static final int GOLD = Color.rgb(191, 155, 84);
     static final int BEIGE = Color.rgb(245, 237, 220);
+    static final int DARK = Color.rgb(48, 43, 36);
+    static final int PALE = Color.rgb(255, 250, 239);
 
-    static final String API =
-            "https://hadeethenc.com/api/v1/";
+    static final String API = "https://hadeethenc.com/api/v1/";
 
     static final ExecutorService executor =
             Executors.newSingleThreadExecutor();
@@ -41,19 +42,80 @@ public class HadithActivity extends Activity {
                 .getDisplayMetrics().density);
     }
 
+    GradientDrawable shape(int color, int stroke,
+                           int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        d.setStroke(dp(2), stroke);
+        return d;
+    }
+
     void setup(String heading) {
         box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(18), dp(18), dp(18), dp(18));
+        box.setPadding(dp(15), dp(15), dp(15), dp(20));
         box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        box.setBackgroundColor(BEIGE);
 
         scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
         scroll.setBackgroundColor(BEIGE);
         scroll.addView(box);
+
         setContentView(scroll);
 
-        title(heading, 27);
-        title("قَبَس مِن نُور", 15);
+        header(heading);
+    }
+
+    void header(String heading) {
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.VERTICAL);
+        head.setGravity(Gravity.CENTER);
+        head.setPadding(dp(12), dp(15), dp(12), dp(15));
+        head.setBackground(shape(NAVY, GOLD, 20));
+
+        TextView ornament = new TextView(this);
+        ornament.setText("✦  ❖  ☾  ❖  ✦");
+        ornament.setTextColor(GOLD);
+        ornament.setTextSize(19);
+        ornament.setGravity(Gravity.CENTER);
+        head.addView(ornament);
+
+        TextView lantern = new TextView(this);
+        lantern.setText("🏮");
+        lantern.setTextSize(34);
+        lantern.setGravity(Gravity.CENTER);
+        head.addView(lantern);
+
+        TextView appName = new TextView(this);
+        appName.setText("قَـبَـس مِن نُـور");
+        appName.setTextColor(Color.rgb(245, 220, 166));
+        appName.setTextSize(27);
+        appName.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        appName.setGravity(Gravity.CENTER);
+        head.addView(appName);
+
+        TextView pageTitle = new TextView(this);
+        pageTitle.setText(heading);
+        pageTitle.setTextColor(Color.WHITE);
+        pageTitle.setTextSize(19);
+        pageTitle.setGravity(Gravity.CENTER);
+        pageTitle.setPadding(0, dp(8), 0, dp(3));
+        head.addView(pageTitle);
+
+        TextView bottom = new TextView(this);
+        bottom.setText("۞  ❖  ۞");
+        bottom.setTextColor(GOLD);
+        bottom.setTextSize(20);
+        bottom.setGravity(Gravity.CENTER);
+        head.addView(bottom);
+
+        LinearLayout.LayoutParams p =
+                new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(0, 0, 0, dp(18));
+        box.addView(head, p);
     }
 
     void title(String text, int size) {
@@ -73,19 +135,12 @@ public class HadithActivity extends Activity {
         t.setTextColor(Color.rgb(240, 214, 150));
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(14), dp(17), dp(14), dp(17));
-
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(NAVY);
-        shape.setCornerRadius(dp(18));
-        shape.setStroke(dp(2), GOLD);
-
-        t.setBackground(shape);
+        t.setBackground(shape(NAVY, GOLD, 18));
         t.setOnClickListener(action);
 
         LinearLayout.LayoutParams p =
                 new LinearLayout.LayoutParams(-1, -2);
         p.setMargins(0, dp(6), 0, dp(6));
-
         box.addView(t, p);
     }
 
@@ -117,9 +172,7 @@ public class HadithActivity extends Activity {
             int code = connection.getResponseCode();
 
             if (code < 200 || code >= 300) {
-                throw new Exception(
-                        "تعذر تحميل البيانات. رمز الاتصال: "
-                                + code);
+                throw new Exception("خطأ الاتصال: " + code);
             }
 
             BufferedReader reader =
@@ -156,6 +209,7 @@ public class HadithActivity extends Activity {
         search.setHint("ابحث عن حديث...");
         search.setTextColor(NAVY);
         search.setHintTextColor(Color.GRAY);
+        search.setBackground(shape(PALE, GOLD, 12));
         box.addView(search);
 
         card("بحث عن الحديث", v -> {
@@ -209,7 +263,6 @@ public class HadithActivity extends Activity {
 
     void loadCategory(String id, String name, int page) {
         setup(name);
-
         loading("جاري تحميل الأحاديث...");
 
         executor.execute(() -> {
@@ -233,7 +286,7 @@ public class HadithActivity extends Activity {
                     if (isFinishing()) return;
 
                     box.removeAllViews();
-                    title(name, 27);
+                    header(name);
                     title("صفحة " + page + " من " + lastPage, 15);
 
                     if (data == null || data.length() == 0) {
@@ -280,7 +333,6 @@ public class HadithActivity extends Activity {
 
     void searchHadith(String phrase) {
         setup("نتائج البحث");
-
         loading("جاري البحث...");
 
         executor.execute(() -> {
@@ -299,7 +351,7 @@ public class HadithActivity extends Activity {
                     if (isFinishing()) return;
 
                     box.removeAllViews();
-                    title("نتائج البحث", 27);
+                    header("نتائج البحث");
 
                     if (results.length() == 0) {
                         title("لم يتم العثور على نتائج.", 18);
@@ -331,9 +383,72 @@ public class HadithActivity extends Activity {
         });
     }
 
+    String getValue(JSONObject h, String... keys) {
+        for (String key : keys) {
+            String value = h.optString(key, "").trim();
+
+            if (!TextUtils.isEmpty(value)
+                    && !"null".equalsIgnoreCase(value)) {
+                return value;
+            }
+        }
+        return "";
+    }
+
+    void addSection(String heading, String content) {
+        addSection(heading, content, 18);
+    }
+
+    void addSection(String heading, String content, int size) {
+        if (TextUtils.isEmpty(content)) {
+            content = "غير متوفر في بيانات المصدر";
+        }
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(14), dp(10), dp(14), dp(14));
+        panel.setBackground(shape(PALE, GOLD, 15));
+
+        TextView decoration = new TextView(this);
+        decoration.setText("❖  ✦  ❖");
+        decoration.setTextColor(GOLD);
+        decoration.setTextSize(16);
+        decoration.setGravity(Gravity.CENTER);
+        panel.addView(decoration);
+
+        TextView headingView = new TextView(this);
+        headingView.setText(heading);
+        headingView.setTextColor(NAVY);
+        headingView.setTextSize(20);
+        headingView.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        headingView.setGravity(Gravity.RIGHT);
+        headingView.setPadding(0, dp(5), 0, dp(8));
+        panel.addView(headingView);
+
+        View line = new View(this);
+        line.setBackgroundColor(GOLD);
+        panel.addView(line, new LinearLayout.LayoutParams(
+                -1, dp(1)));
+
+        TextView text = new TextView(this);
+        text.setText(content);
+        text.setTextSize(size);
+        text.setTextColor(DARK);
+        text.setGravity(Gravity.RIGHT);
+        text.setLineSpacing(dp(5), 1.1f);
+        text.setPadding(0, dp(12), 0, dp(5));
+        text.setTextDirection(View.TEXT_DIRECTION_RTL);
+        panel.addView(text);
+
+        LinearLayout.LayoutParams p =
+                new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(0, dp(7), 0, dp(10));
+
+        box.addView(panel, p);
+    }
+
     void loadDetails(String id, String category) {
         setup("تفاصيل الحديث");
-
         loading("جاري تحميل تفاصيل الحديث...");
 
         executor.execute(() -> {
@@ -348,47 +463,7 @@ public class HadithActivity extends Activity {
                 runOnUiThread(() -> {
                     if (isFinishing()) return;
 
-                    box.removeAllViews();
-
-                    title(h.optString("title"), 24);
-
-                    addSection("نص الحديث",
-                            h.optString("hadeeth"));
-
-                    addSection("درجة الحديث",
-                            h.optString("grade"));
-
-                    addSection("المصدر والرواية",
-                            h.optString("attribution"));
-
-                    addSection("شرح الحديث",
-                            h.optString("explanation"));
-
-                    JSONArray hints = h.optJSONArray("hints");
-
-                    if (hints != null && hints.length() > 0) {
-                        StringBuilder benefits =
-                                new StringBuilder();
-
-                        for (int i = 0; i < hints.length(); i++) {
-                            benefits.append("• ")
-                                    .append(hints.optString(i))
-                                    .append("\n\n");
-                        }
-
-                        addSection("فوائد الحديث",
-                                benefits.toString());
-                    }
-
-                    addSection("التخريج والمراجع",
-                            h.optString("reference"));
-
-                    title("المصدر: HadeethEnc.com", 14);
-
-                    card("نسخ تفاصيل الحديث", v ->
-                            copyDetails(h));
-
-                    card("العودة", v -> showHome());
+                    showHadithDetails(h, category);
                 });
 
             } catch (Exception e) {
@@ -401,30 +476,134 @@ public class HadithActivity extends Activity {
         });
     }
 
-    void addSection(String heading, String content) {
-        if (TextUtils.isEmpty(content)
-                || "null".equals(content)) return;
+    void showHadithDetails(JSONObject h, String category) {
 
-        title(heading, 20);
+        setup("تفاصيل الحديث");
+
+        String hadithTitle = getValue(h, "title");
+        String hadithText = getValue(h, "hadeeth");
+        String narrator = getValue(h, "attribution");
+        String grade = getValue(h, "grade");
+        String source = getValue(h, "reference");
+        String number = getValue(h,
+                "hadith_number", "hadeeth_number",
+                "number", "hadith_no");
+
+        String explanation = getValue(h, "explanation");
+
+        if (!TextUtils.isEmpty(hadithTitle)) {
+            title(hadithTitle, 22);
+        }
+
+        // أولًا: نص الحديث الشريف
+        addSection("أولًا: نص الحديث الشريف",
+                hadithText, 21);
+
+        // ثانيًا: المصادر والتخريج
+        StringBuilder sources = new StringBuilder();
+
+        sources.append("الراوي:\n");
+        sources.append(TextUtils.isEmpty(narrator)
+                ? "غير متوفر في بيانات المصدر"
+                : narrator);
+
+        sources.append("\n\nالمصدر والتخريج:\n");
+        sources.append(TextUtils.isEmpty(source)
+                ? "غير متوفر في بيانات المصدر"
+                : source);
+
+        sources.append("\n\nدرجة الحديث:\n");
+        sources.append(TextUtils.isEmpty(grade)
+                ? "غير متوفر في بيانات المصدر"
+                : grade);
+
+        sources.append("\n\nرقم الحديث:\n");
+        sources.append(TextUtils.isEmpty(number)
+                ? "غير مذكور في بيانات المصدر"
+                : number);
+
+        addSection("ثانيًا: المصادر والتخريج",
+                sources.toString(), 17);
+
+        // ثالثًا: شرح الحديث
+        addSection("ثالثًا: شرح الحديث",
+                explanation, 18);
+
+        JSONArray hints = h.optJSONArray("hints");
+
+        if (hints != null && hints.length() > 0) {
+            StringBuilder benefits = new StringBuilder();
+
+            for (int i = 0; i < hints.length(); i++) {
+                benefits.append("• ")
+                        .append(hints.optString(i))
+                        .append("\n\n");
+            }
+
+            addSection("فوائد الحديث",
+                    benefits.toString(), 17);
+        }
+
+        // التوقيع
+        signature();
+
+        // أزرار النسخ والمشاركة
+        card("نسخ تفاصيل الحديث", v ->
+                copyDetails(h));
+
+        card("مشاركة الحديث", v ->
+                shareDetails(h));
+
+        card("العودة", v -> showHome());
+    }
+
+    void signature() {
+        LinearLayout sign = new LinearLayout(this);
+        sign.setOrientation(LinearLayout.VERTICAL);
+        sign.setGravity(Gravity.CENTER);
+        sign.setPadding(dp(12), dp(13), dp(12), dp(13));
+        sign.setBackground(shape(NAVY, GOLD, 15));
+
+        TextView ornament = new TextView(this);
+        ornament.setText("۞  ❖  ۞");
+        ornament.setTextColor(GOLD);
+        ornament.setTextSize(19);
+        ornament.setGravity(Gravity.CENTER);
+        sign.addView(ornament);
 
         TextView text = new TextView(this);
-        text.setText(content);
-        text.setTextSize(18);
-        text.setTextColor(NAVY);
-        text.setGravity(Gravity.RIGHT);
-        text.setPadding(dp(10), dp(12), dp(10), dp(12));
+        text.setText("إعداد وتقديم\nأستاذ محمد رافع");
+        text.setTextColor(Color.rgb(245, 220, 166));
+        text.setTextSize(20);
+        text.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        text.setGravity(Gravity.CENTER);
+        text.setLineSpacing(dp(5), 1.1f);
+        sign.addView(text);
 
-        box.addView(text);
+        LinearLayout.LayoutParams p =
+                new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(0, dp(10), 0, dp(12));
+
+        box.addView(sign, p);
+    }
+
+    String buildDetails(JSONObject h) {
+        return "قَبَس مِن نُور\n\n"
+                + "نص الحديث:\n"
+                + getValue(h, "hadeeth")
+                + "\n\nالراوي:\n"
+                + getValue(h, "attribution")
+                + "\n\nالمصدر والتخريج:\n"
+                + getValue(h, "reference")
+                + "\n\nدرجة الحديث:\n"
+                + getValue(h, "grade")
+                + "\n\nشرح الحديث:\n"
+                + getValue(h, "explanation")
+                + "\n\nإعداد وتقديم أستاذ محمد رافع";
     }
 
     void copyDetails(JSONObject h) {
-        String details =
-                "قَبَس مِن نُور\n\n"
-                + "الحديث: " + h.optString("hadeeth")
-                + "\n\nالدرجة: " + h.optString("grade")
-                + "\n\nالمصدر: " + h.optString("reference")
-                + "\n\nالشرح: " + h.optString("explanation")
-                + "\n\nالموسوعة: HadeethEnc.com";
+        String details = buildDetails(h);
 
         android.content.ClipboardManager clipboard =
                 (android.content.ClipboardManager)
@@ -436,5 +615,19 @@ public class HadithActivity extends Activity {
 
         clipboard.setPrimaryClip(clip);
         message("تم نسخ تفاصيل الحديث");
+    }
+
+    void shareDetails(JSONObject h) {
+        Intent intent = new Intent(Intent.ACTION_SEND);
+        intent.setType("text/plain");
+        intent.putExtra(Intent.EXTRA_TEXT, buildDetails(h));
+
+        startActivity(Intent.createChooser(
+                intent, "مشاركة الحديث الشريف"));
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
     }
 }
