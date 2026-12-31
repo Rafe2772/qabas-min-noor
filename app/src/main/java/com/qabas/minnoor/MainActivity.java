@@ -280,9 +280,12 @@ public class MainActivity extends Activity {
             details += "\n\nدرجة الحديث:\n" + h.grade;
         }
 
+        // إصلاح خطأ Java المتعلق باستخدام المتغير داخل Lambda
+        final String finalDetails = details;
+
         new AlertDialog.Builder(this)
                 .setTitle("تفاصيل الحديث الشريف")
-                .setMessage(details)
+                .setMessage(finalDetails)
                 .setPositiveButton("إغلاق", null)
                 .setNeutralButton("نسخ الحديث", (dialog, which) -> {
 
@@ -292,7 +295,7 @@ public class MainActivity extends Activity {
 
                     android.content.ClipData clip =
                             android.content.ClipData.newPlainText(
-                                    "الحديث الشريف", details);
+                                    "الحديث الشريف", finalDetails);
 
                     clipboard.setPrimaryClip(clip);
                     toast("تم نسخ الحديث");
