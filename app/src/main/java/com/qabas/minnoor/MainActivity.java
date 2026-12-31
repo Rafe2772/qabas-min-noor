@@ -48,7 +48,6 @@ public class MainActivity extends Activity {
 
         Hadith(String text, String narrator, String sanad,
                String source, String grade) {
-
             this.title = "";
             this.text = text;
             this.narrator = narrator;
@@ -60,7 +59,6 @@ public class MainActivity extends Activity {
 
         Hadith(String title, String text, String narrator,
                String source, String number, String grade) {
-
             this.title = title;
             this.text = text;
             this.narrator = narrator;
@@ -99,13 +97,10 @@ public class MainActivity extends Activity {
 
         if (getIntent().getBooleanExtra("adhkar", false)) {
             showAdhkar();
-
         } else if (getIntent().getBooleanExtra("hadith", false)) {
             showHadiths(false);
-
         } else if (getIntent().getBooleanExtra("qudsi", false)) {
             showHadiths(true);
-
         } else {
             showHome();
         }
@@ -129,9 +124,12 @@ public class MainActivity extends Activity {
         card("الأحاديث النبوية", 22, v ->
                 startActivity(new Intent(this, HadithActivity.class)));
 
-        card("الأحاديث القدسية", 22, v ->
-                startActivity(new Intent(this, MainActivity.class)
-                        .putExtra("qudsi", true)));
+        // فتح صفحة الأحاديث القدسية الجديدة
+        card("الأحاديث القدسية", 22, v -> {
+            Intent intent = new Intent(this, HadithActivity.class);
+            intent.putExtra("qudsi", true);
+            startActivity(intent);
+        });
 
         card("الأذكار", 22, v ->
                 startActivity(new Intent(this, MainActivity.class)
@@ -158,9 +156,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    // قراءة الأحاديث القدسية من ملف qudsi.json
     Hadith[] loadQudsiHadiths() {
-
         java.util.ArrayList<Hadith> result =
                 new java.util.ArrayList<>();
 
@@ -183,7 +179,6 @@ public class MainActivity extends Activity {
             JSONArray array = new JSONArray(jsonText.toString());
 
             for (int i = 0; i < array.length(); i++) {
-
                 JSONObject object = array.getJSONObject(i);
 
                 String title = object.optString("title", "");
@@ -194,13 +189,7 @@ public class MainActivity extends Activity {
                 String grade = object.optString("grade", "");
 
                 result.add(new Hadith(
-                        title,
-                        text,
-                        narrator,
-                        source,
-                        number,
-                        grade
-                ));
+                        title, text, narrator, source, number, grade));
             }
 
         } catch (Exception e) {
@@ -211,7 +200,6 @@ public class MainActivity extends Activity {
     }
 
     void showHadiths(boolean qudsi) {
-
         title(qudsi ? "الأحاديث القدسية" : "الأحاديث النبوية", 29);
         title("من هدي النبوة ونور الوحي", 16);
 
@@ -220,18 +208,14 @@ public class MainActivity extends Activity {
                 : PROPHET_HADITHS;
 
         if (list.length == 0) {
-
             card("لا توجد أحاديث متاحة حاليًا.\nراجع ملف البيانات.",
                     19, v -> { });
-
         } else {
-
             if (qudsi) {
                 title("عدد الأحاديث: " + list.length, 17);
             }
 
             for (int i = 0; i < list.length; i++) {
-
                 final Hadith h = list[i];
 
                 String heading = h.title.isEmpty()
@@ -251,7 +235,6 @@ public class MainActivity extends Activity {
     }
 
     void showHadithDetails(Hadith h) {
-
         String details = "";
 
         if (!h.title.isEmpty()) {
@@ -280,7 +263,6 @@ public class MainActivity extends Activity {
             details += "\n\nدرجة الحديث:\n" + h.grade;
         }
 
-        // إصلاح خطأ Java المتعلق باستخدام المتغير داخل Lambda
         final String finalDetails = details;
 
         new AlertDialog.Builder(this)
@@ -288,7 +270,6 @@ public class MainActivity extends Activity {
                 .setMessage(finalDetails)
                 .setPositiveButton("إغلاق", null)
                 .setNeutralButton("نسخ الحديث", (dialog, which) -> {
-
                     android.content.ClipboardManager clipboard =
                             (android.content.ClipboardManager)
                                     getSystemService(CLIPBOARD_SERVICE);
@@ -308,7 +289,6 @@ public class MainActivity extends Activity {
         title("اضغط على الذكر للعد", 15);
 
         for (String dhikr : ADHKAR) {
-
             final int[] count = {0};
 
             card(dhikr, 21, v ->
@@ -338,7 +318,6 @@ public class MainActivity extends Activity {
     }
 
     void card(String s, int size, View.OnClickListener click) {
-
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(size);
@@ -362,17 +341,14 @@ public class MainActivity extends Activity {
     }
 
     Drawable pattern() {
-
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(dp(1));
         paint.setColor(Color.argb(55, 191, 155, 84));
 
         return new Drawable() {
-
             @Override
             public void draw(Canvas canvas) {
-
                 canvas.drawColor(BEIGE);
 
                 int cell = dp(80);
@@ -380,7 +356,6 @@ public class MainActivity extends Activity {
 
                 for (int x = 0;
                      x < getBounds().width() + cell; x += cell) {
-
                     for (int y = 0;
                          y < getBounds().height() + cell; y += cell) {
 
@@ -408,20 +383,16 @@ public class MainActivity extends Activity {
     }
 
     void darkBarIcons() {
-
         getWindow().getDecorView().setBackgroundColor(BEIGE);
 
         if (Build.VERSION.SDK_INT >= 30) {
-
             int light =
                     WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                     | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
 
             getWindow().getInsetsController()
                     .setSystemBarsAppearance(light, light);
-
         } else {
-
             getWindow().getDecorView().setSystemUiVisibility(
                     View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         }
@@ -438,7 +409,6 @@ public class MainActivity extends Activity {
     public static class Reminder extends BroadcastReceiver {
 
         static PendingIntent pending(Context c) {
-
             Intent i = new Intent(c, Reminder.class)
                     .setAction("REMIND");
 
@@ -447,7 +417,6 @@ public class MainActivity extends Activity {
         }
 
         static void schedule(Context c) {
-
             AlarmManager am =
                     c.getSystemService(AlarmManager.class);
 
@@ -459,14 +428,12 @@ public class MainActivity extends Activity {
         }
 
         static void cancel(Context c) {
-
             c.getSystemService(AlarmManager.class)
                     .cancel(pending(c));
         }
 
         @Override
         public void onReceive(Context c, Intent intent) {
-
             if (!prefs(c).getBoolean("on", false)) return;
 
             schedule(c);
