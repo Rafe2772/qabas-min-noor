@@ -1,3 +1,4 @@
+
 package com.qabas.minnoor;
 
 import android.app.*;
@@ -43,38 +44,34 @@ public class MainActivity extends Activity {
     }
 
     static final Hadith[] PROPHET_HADITHS = {
-
         new Hadith(
             "إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى، فمن كانت هجرته إلى دنيا يصيبها، أو إلى امرأة ينكحها، فهجرته إلى ما هاجر إليه.",
             "عمر بن الخطاب رضي الله عنه",
-            "حدثنا الحميدي عبد الله بن الزبير، قال: حدثنا سفيان، قال: حدثنا يحيى بن سعيد الأنصاري، قال: أخبرني محمد بن إبراهيم التيمي، أنه سمع علقمة بن وقاص الليثي، يقول: سمعت عمر بن الخطاب رضي الله عنه على المنبر قال: سمعت رسول الله ﷺ يقول.",
+            "يراجع السند من المصدر الأصلي",
             "صحيح البخاري، الحديث رقم 1",
             "صحيح"
         ),
-
         new Hadith(
             "لا يؤمن أحدكم حتى يحب لأخيه، أو قال: لجاره، ما يحب لنفسه.",
             "أنس بن مالك رضي الله عنه",
-            "حدثنا محمد بن المثنى وابن بشار، قالا: حدثنا محمد بن جعفر، حدثنا شعبة، قال: سمعت قتادة يحدث عن أنس بن مالك، عن النبي ﷺ.",
+            "يراجع السند من المصدر الأصلي",
             "صحيح مسلم، الحديث رقم 45",
             "صحيح"
         )
     };
 
     static final Hadith[] QUDSI_HADITHS = {
-
         new Hadith(
             "يا عبادي! إني حرمت الظلم على نفسي وجعلته بينكم محرماً فلا تظالموا.",
             "أبو ذر الغفاري رضي الله عنه",
-            "حدثنا عبيد الله بن عبد الرحمن بن بهرام الدارمي، حدثنا مروان بن محمد الدمشقي، حدثنا سعيد بن عبد العزيز، عن ربيعة بن يزيد، عن أبي إدريس الخولاني، عن أبي ذر، عن النبي ﷺ فيما روى عن الله تبارك وتعالى.",
+            "يراجع السند من المصدر الأصلي",
             "صحيح مسلم، الحديث رقم 2577",
             "صحيح"
         ),
-
         new Hadith(
             "يا ابن آدم! إنك ما دعوتني ورجوتني غفرت لك على ما كان فيك ولا أبالي. يا ابن آدم! لو بلغت ذنوبك عنان السماء ثم استغفرتني غفرت لك ولا أبالي. يا ابن آدم! إنك لو أتيتني بقراب الأرض خطايا ثم لقيتني لا تشرك بي شيئاً لأتيتك بقرابها مغفرة.",
             "أنس بن مالك رضي الله عنه",
-            "حدثنا عبد الله بن إسحاق الجوهري البصري، حدثنا أبو عاصم، حدثنا كثير بن فائد، حدثنا سعيد بن عبيد، قال: سمعت بكر بن عبد الله المزني يقول: حدثنا أنس بن مالك، قال: سمعت رسول الله ﷺ يقول: قال الله تبارك وتعالى.",
+            "يراجع السند من المصدر الأصلي",
             "سنن الترمذي، الحديث رقم 3540",
             "حسن غريب، كما قال الترمذي"
         )
@@ -115,10 +112,11 @@ public class MainActivity extends Activity {
         card("المصحف الشريف", 22, v ->
                 toast("قريبًا إن شاء الله"));
 
+        // فتح موسوعة الأحاديث النبوية الجديدة
         card("الأحاديث النبوية", 22, v ->
-                startActivity(new Intent(this, MainActivity.class)
-                        .putExtra("hadith", true)));
+                startActivity(new Intent(this, HadithActivity.class)));
 
+        // الأحاديث القدسية تظل في قسم مستقل
         card("الأحاديث القدسية", 22, v ->
                 startActivity(new Intent(this, MainActivity.class)
                         .putExtra("qudsi", true)));
@@ -148,15 +146,12 @@ public class MainActivity extends Activity {
     }
 
     void showHadiths(boolean qudsi) {
-
         title(qudsi ? "الأحاديث القدسية" : "الأحاديث النبوية", 29);
-
         title("من هدي النبوة ونور الوحي", 16);
 
         Hadith[] list = qudsi ? QUDSI_HADITHS : PROPHET_HADITHS;
 
         for (int i = 0; i < list.length; i++) {
-
             final Hadith h = list[i];
 
             card("الحديث رقم " + (i + 1) + "\n\n" + h.text,
@@ -171,7 +166,6 @@ public class MainActivity extends Activity {
     }
 
     void showHadithDetails(Hadith h) {
-
         String details =
                 "نص الحديث:\n\n" + h.text
                 + "\n\nالراوي:\n" + h.narrator
@@ -184,7 +178,6 @@ public class MainActivity extends Activity {
                 .setMessage(details)
                 .setPositiveButton("إغلاق", null)
                 .setNeutralButton("نسخ الحديث", (dialog, which) -> {
-
                     android.content.ClipboardManager clipboard =
                             (android.content.ClipboardManager)
                                     getSystemService(CLIPBOARD_SERVICE);
@@ -255,7 +248,6 @@ public class MainActivity extends Activity {
         box.addView(t, p);
     }
 
-    // خلفية بيج عليها نجوم ثمانية ذهبية خفيفة
     Drawable pattern() {
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setStyle(Paint.Style.STROKE);
@@ -272,10 +264,8 @@ public class MainActivity extends Activity {
 
                 for (int x = 0;
                      x < getBounds().width() + cell; x += cell) {
-
                     for (int y = 0;
                          y < getBounds().height() + cell; y += cell) {
-
                         canvas.save();
                         canvas.translate(x, y);
                         canvas.drawRect(-r, -r, r, r, paint);
@@ -309,7 +299,6 @@ public class MainActivity extends Activity {
 
             getWindow().getInsetsController()
                     .setSystemBarsAppearance(light, light);
-
         } else {
             getWindow().getDecorView().setSystemUiVisibility(
                     View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
@@ -352,7 +341,6 @@ public class MainActivity extends Activity {
 
         @Override
         public void onReceive(Context c, Intent intent) {
-
             if (!prefs(c).getBoolean("on", false)) return;
 
             schedule(c);
