@@ -9,7 +9,14 @@ import android.graphics.drawable.*;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
+
 import java.util.Calendar;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
 
@@ -31,14 +38,35 @@ public class MainActivity extends Activity {
     LinearLayout box;
 
     static class Hadith {
-        String text, narrator, sanad, source, grade;
+        String title;
+        String text;
+        String narrator;
+        String sanad;
+        String source;
+        String number;
+        String grade;
 
         Hadith(String text, String narrator, String sanad,
                String source, String grade) {
+
+            this.title = "";
             this.text = text;
             this.narrator = narrator;
             this.sanad = sanad;
             this.source = source;
+            this.number = "";
+            this.grade = grade;
+        }
+
+        Hadith(String title, String text, String narrator,
+               String source, String number, String grade) {
+
+            this.title = title;
+            this.text = text;
+            this.narrator = narrator;
+            this.sanad = "";
+            this.source = source;
+            this.number = number;
             this.grade = grade;
         }
     }
@@ -60,23 +88,6 @@ public class MainActivity extends Activity {
         )
     };
 
-    static final Hadith[] QUDSI_HADITHS = {
-        new Hadith(
-            "يا عبادي! إني حرمت الظلم على نفسي وجعلته بينكم محرماً فلا تظالموا.",
-            "أبو ذر الغفاري رضي الله عنه",
-            "يراجع السند من المصدر الأصلي",
-            "صحيح مسلم، الحديث رقم 2577",
-            "صحيح"
-        ),
-        new Hadith(
-            "يا ابن آدم! إنك ما دعوتني ورجوتني غفرت لك على ما كان فيك ولا أبالي. يا ابن آدم! لو بلغت ذنوبك عنان السماء ثم استغفرتني غفرت لك ولا أبالي. يا ابن آدم! إنك لو أتيتني بقراب الأرض خطايا ثم لقيتني لا تشرك بي شيئاً لأتيتك بقرابها مغفرة.",
-            "أنس بن مالك رضي الله عنه",
-            "يراجع السند من المصدر الأصلي",
-            "سنن الترمذي، الحديث رقم 3540",
-            "حسن غريب، كما قال الترمذي"
-        )
-    };
-
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -88,10 +99,13 @@ public class MainActivity extends Activity {
 
         if (getIntent().getBooleanExtra("adhkar", false)) {
             showAdhkar();
+
         } else if (getIntent().getBooleanExtra("hadith", false)) {
             showHadiths(false);
+
         } else if (getIntent().getBooleanExtra("qudsi", false)) {
             showHadiths(true);
+
         } else {
             showHome();
         }
@@ -112,11 +126,9 @@ public class MainActivity extends Activity {
         card("المصحف الشريف", 22, v ->
                 toast("قريبًا إن شاء الله"));
 
-        // فتح موسوعة الأحاديث النبوية الجديدة
         card("الأحاديث النبوية", 22, v ->
                 startActivity(new Intent(this, HadithActivity.class)));
 
-        // الأحاديث القدسية تظل في قسم مستقل
         card("الأحاديث القدسية", 22, v ->
                 startActivity(new Intent(this, MainActivity.class)
                         .putExtra("qudsi", true)));
@@ -140,22 +152,95 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
                 != PackageManager.PERMISSION_GRANTED) {
+
             requestPermissions(
                     new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         }
     }
 
+    // قراءة الأحاديث القدسية من ملف qudsi.json
+    Hadith[] loadQudsiHadiths() {
+
+        java.util.ArrayList<Hadith> result =
+                new java.util.ArrayList<>();
+
+        try {
+            InputStream input = getAssets().open("qudsi.json");
+
+            BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(input, "UTF-8"));
+
+            StringBuilder jsonText = new StringBuilder();
+            String line;
+
+            while ((line = reader.readLine()) != null) {
+                jsonText.append(line);
+            }
+
+            reader.close();
+            input.close();
+
+            JSONArray array = new JSONArray(jsonText.toString());
+
+            for (int i = 0; i < array.length(); i++) {
+
+                JSONObject object = array.getJSONObject(i);
+
+                String title = object.optString("title", "");
+                String text = object.optString("text", "");
+                String narrator = object.optString("narrator", "");
+                String source = object.optString("source", "");
+                String number = object.optString("number", "");
+                String grade = object.optString("grade", "");
+
+                result.add(new Hadith(
+                        title,
+                        text,
+                        narrator,
+                        source,
+                        number,
+                        grade
+                ));
+            }
+
+        } catch (Exception e) {
+            toast("تعذر تحميل ملف الأحاديث القدسية");
+        }
+
+        return result.toArray(new Hadith[0]);
+    }
+
     void showHadiths(boolean qudsi) {
+
         title(qudsi ? "الأحاديث القدسية" : "الأحاديث النبوية", 29);
         title("من هدي النبوة ونور الوحي", 16);
 
-        Hadith[] list = qudsi ? QUDSI_HADITHS : PROPHET_HADITHS;
+        Hadith[] list = qudsi
+                ? loadQudsiHadiths()
+                : PROPHET_HADITHS;
 
-        for (int i = 0; i < list.length; i++) {
-            final Hadith h = list[i];
+        if (list.length == 0) {
 
-            card("الحديث رقم " + (i + 1) + "\n\n" + h.text,
-                    19, v -> showHadithDetails(h));
+            card("لا توجد أحاديث متاحة حاليًا.\nراجع ملف البيانات.",
+                    19, v -> { });
+
+        } else {
+
+            if (qudsi) {
+                title("عدد الأحاديث: " + list.length, 17);
+            }
+
+            for (int i = 0; i < list.length; i++) {
+
+                final Hadith h = list[i];
+
+                String heading = h.title.isEmpty()
+                        ? "الحديث رقم " + (i + 1)
+                        : h.title;
+
+                card(heading + "\n\n" + h.text,
+                        19, v -> showHadithDetails(h));
+            }
         }
 
         card("العودة إلى الصفحة الرئيسية", 18, v -> {
@@ -166,18 +251,41 @@ public class MainActivity extends Activity {
     }
 
     void showHadithDetails(Hadith h) {
-        String details =
-                "نص الحديث:\n\n" + h.text
-                + "\n\nالراوي:\n" + h.narrator
-                + "\n\nالسند:\n" + h.sanad
-                + "\n\nالمصدر:\n" + h.source
-                + "\n\nدرجة الحديث:\n" + h.grade;
+
+        String details = "";
+
+        if (!h.title.isEmpty()) {
+            details += h.title + "\n\n";
+        }
+
+        details += "نص الحديث:\n\n" + h.text;
+
+        if (!h.narrator.isEmpty()) {
+            details += "\n\nالراوي:\n" + h.narrator;
+        }
+
+        if (!h.sanad.isEmpty()) {
+            details += "\n\nالسند:\n" + h.sanad;
+        }
+
+        if (!h.source.isEmpty()) {
+            details += "\n\nالمصدر:\n" + h.source;
+        }
+
+        if (!h.number.isEmpty()) {
+            details += "\n\nرقم الحديث:\n" + h.number;
+        }
+
+        if (!h.grade.isEmpty()) {
+            details += "\n\nدرجة الحديث:\n" + h.grade;
+        }
 
         new AlertDialog.Builder(this)
                 .setTitle("تفاصيل الحديث الشريف")
                 .setMessage(details)
                 .setPositiveButton("إغلاق", null)
                 .setNeutralButton("نسخ الحديث", (dialog, which) -> {
+
                     android.content.ClipboardManager clipboard =
                             (android.content.ClipboardManager)
                                     getSystemService(CLIPBOARD_SERVICE);
@@ -197,6 +305,7 @@ public class MainActivity extends Activity {
         title("اضغط على الذكر للعد", 15);
 
         for (String dhikr : ADHKAR) {
+
             final int[] count = {0};
 
             card(dhikr, 21, v ->
@@ -226,6 +335,7 @@ public class MainActivity extends Activity {
     }
 
     void card(String s, int size, View.OnClickListener click) {
+
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(size);
@@ -249,14 +359,17 @@ public class MainActivity extends Activity {
     }
 
     Drawable pattern() {
+
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(dp(1));
         paint.setColor(Color.argb(55, 191, 155, 84));
 
         return new Drawable() {
+
             @Override
             public void draw(Canvas canvas) {
+
                 canvas.drawColor(BEIGE);
 
                 int cell = dp(80);
@@ -264,8 +377,10 @@ public class MainActivity extends Activity {
 
                 for (int x = 0;
                      x < getBounds().width() + cell; x += cell) {
+
                     for (int y = 0;
                          y < getBounds().height() + cell; y += cell) {
+
                         canvas.save();
                         canvas.translate(x, y);
                         canvas.drawRect(-r, -r, r, r, paint);
@@ -290,16 +405,20 @@ public class MainActivity extends Activity {
     }
 
     void darkBarIcons() {
+
         getWindow().getDecorView().setBackgroundColor(BEIGE);
 
         if (Build.VERSION.SDK_INT >= 30) {
+
             int light =
                     WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                     | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
 
             getWindow().getInsetsController()
                     .setSystemBarsAppearance(light, light);
+
         } else {
+
             getWindow().getDecorView().setSystemUiVisibility(
                     View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         }
@@ -316,6 +435,7 @@ public class MainActivity extends Activity {
     public static class Reminder extends BroadcastReceiver {
 
         static PendingIntent pending(Context c) {
+
             Intent i = new Intent(c, Reminder.class)
                     .setAction("REMIND");
 
@@ -324,6 +444,7 @@ public class MainActivity extends Activity {
         }
 
         static void schedule(Context c) {
+
             AlarmManager am =
                     c.getSystemService(AlarmManager.class);
 
@@ -335,12 +456,14 @@ public class MainActivity extends Activity {
         }
 
         static void cancel(Context c) {
+
             c.getSystemService(AlarmManager.class)
                     .cancel(pending(c));
         }
 
         @Override
         public void onReceive(Context c, Intent intent) {
+
             if (!prefs(c).getBoolean("on", false)) return;
 
             schedule(c);
