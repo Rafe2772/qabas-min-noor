@@ -31,10 +31,19 @@ public class HadithActivity extends Activity {
     LinearLayout box;
     ScrollView scroll;
 
+    boolean qudsiMode = false;
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        showHome();
+
+        qudsiMode = getIntent().getBooleanExtra("qudsi", false);
+
+        if (qudsiMode) {
+            showQudsiHome();
+        } else {
+            showHome();
+        }
     }
 
     int dp(int n) {
@@ -198,7 +207,12 @@ public class HadithActivity extends Activity {
         }
     }
 
+    // =====================================
+    // الأحاديث النبوية
+    // =====================================
+
     void showHome() {
+        qudsiMode = false;
         setup("الأحاديث النبوية");
 
         title("اختر بابًا من أبواب الحديث الشريف", 17);
@@ -262,6 +276,7 @@ public class HadithActivity extends Activity {
     }
 
     void loadCategory(String id, String name, int page) {
+        qudsiMode = false;
         setup(name);
         loading("جاري تحميل الأحاديث...");
 
@@ -332,6 +347,7 @@ public class HadithActivity extends Activity {
     }
 
     void searchHadith(String phrase) {
+        qudsiMode = false;
         setup("نتائج البحث");
         loading("جاري البحث...");
 
@@ -382,6 +398,182 @@ public class HadithActivity extends Activity {
             }
         });
     }
+
+    // =====================================
+    // الأحاديث القدسية من ملف JSON
+    // =====================================
+
+    void showQudsiHome() {
+        qudsiMode = true;
+        setup("الأحاديث القدسية");
+        loading("جاري تحميل الأحاديث القدسية...");
+
+        executor.execute(() -> {
+            try {
+                JSONArray hadiths = readQudsiFile();
+
+                runOnUiThread(() -> {
+                    if (isFinishing()) return;
+
+                    box.removeAllViews();
+                    header("الأحاديث القدسية");
+
+                    title("أحاديث قدسية من مصادرها", 19);
+                    title("عدد الأحاديث: " + hadiths.length(), 16);
+
+                    if (hadiths.length() == 0) {
+                        title("لا توجد أحاديث في الملف.", 18);
+                        return;
+                    }
+
+                    for (int i = 0; i < hadiths.length(); i++) {
+                        JSONObject item =
+                                hadiths.optJSONObject(i);
+
+                        if (item == null) continue;
+
+                        final JSONObject selected = item;
+
+                        String hadithTitle =
+                                item.optString("title", "حديث قدسي");
+
+                        card(hadithTitle, v ->
+                                showQudsiDetails(selected));
+                    }
+                });
+
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (!isFinishing()) {
+                        message("تعذر تحميل ملف الأحاديث القدسية.");
+                    }
+                });
+            }
+        });
+    }
+
+    JSONArray readQudsiFile() throws Exception {
+        InputStream input = getAssets().open("qudsi.json");
+
+        BufferedReader reader = new BufferedReader(
+                new InputStreamReader(input, "UTF-8"));
+
+        StringBuilder jsonText = new StringBuilder();
+        String line;
+
+        while ((line = reader.readLine()) != null) {
+            jsonText.append(line);
+        }
+
+        reader.close();
+        input.close();
+
+        return new JSONArray(jsonText.toString());
+    }
+
+    void showQudsiDetails(JSONObject h) {
+        qudsiMode = true;
+        setup("تفاصيل الحديث القدسي");
+
+        String hadithTitle = getValue(h, "title");
+        String hadithText = getValue(h, "text");
+        String narrator = getValue(h, "narrator");
+        String source = getValue(h, "source");
+        String number = getValue(h, "number");
+        String grade = getValue(h, "grade");
+        String explanation = getValue(h, "explanation");
+
+        if (!TextUtils.isEmpty(hadithTitle)) {
+            title(hadithTitle, 22);
+        }
+
+        addSection("أولًا: نص الحديث الشريف",
+                hadithText, 21);
+
+        StringBuilder sources = new StringBuilder();
+
+        sources.append("الراوي:\n");
+        sources.append(valueOrDefault(narrator));
+
+        sources.append("\n\nالمصدر والتخريج:\n");
+        sources.append(valueOrDefault(source));
+
+        sources.append("\n\nدرجة الحديث:\n");
+        sources.append(valueOrDefault(grade));
+
+        sources.append("\n\nرقم الحديث:\n");
+        sources.append(valueOrDefault(number));
+
+        addSection("ثانيًا: المصادر والتخريج",
+                sources.toString(), 17);
+
+        addSection("ثالثًا: شرح الحديث",
+                explanation, 18);
+
+        signature();
+
+        card("نسخ تفاصيل الحديث", v ->
+                copyQudsiDetails(h));
+
+        card("مشاركة الحديث", v ->
+                shareQudsiDetails(h));
+
+        card("العودة للأحاديث القدسية",
+                v -> showQudsiHome());
+    }
+
+    String valueOrDefault(String value) {
+        if (TextUtils.isEmpty(value)) {
+            return "غير متوفر في بيانات الحديث";
+        }
+        return value;
+    }
+
+    String buildQudsiDetails(JSONObject h) {
+        return "قَبَس مِن نُور\n\n"
+                + "نص الحديث الشريف:\n"
+                + getValue(h, "text")
+                + "\n\nالراوي:\n"
+                + getValue(h, "narrator")
+                + "\n\nالمصدر والتخريج:\n"
+                + getValue(h, "source")
+                + "\n\nدرجة الحديث:\n"
+                + getValue(h, "grade")
+                + "\n\nرقم الحديث:\n"
+                + getValue(h, "number")
+                + "\n\nشرح الحديث:\n"
+                + getValue(h, "explanation")
+                + "\n\nإعداد وتقديم أستاذ محمد رافع";
+    }
+
+    void copyQudsiDetails(JSONObject h) {
+        String details = buildQudsiDetails(h);
+
+        android.content.ClipboardManager clipboard =
+                (android.content.ClipboardManager)
+                        getSystemService(CLIPBOARD_SERVICE);
+
+        android.content.ClipData clip =
+                android.content.ClipData.newPlainText(
+                        "الحديث القدسي", details);
+
+        clipboard.setPrimaryClip(clip);
+        message("تم نسخ تفاصيل الحديث القدسي");
+    }
+
+    void shareQudsiDetails(JSONObject h) {
+        Intent intent = new Intent(Intent.ACTION_SEND);
+        intent.setType("text/plain");
+        intent.putExtra(Intent.EXTRA_TEXT,
+                buildQudsiDetails(h));
+
+        startActivity(Intent.createChooser(
+                intent, "مشاركة الحديث القدسي"));
+    }
+
+    // =====================================
+    // تفاصيل الحديث النبوي
+    // =====================================
 
     String getValue(JSONObject h, String... keys) {
         for (String key : keys) {
@@ -448,6 +640,7 @@ public class HadithActivity extends Activity {
     }
 
     void loadDetails(String id, String category) {
+        qudsiMode = false;
         setup("تفاصيل الحديث");
         loading("جاري تحميل تفاصيل الحديث...");
 
@@ -495,37 +688,26 @@ public class HadithActivity extends Activity {
             title(hadithTitle, 22);
         }
 
-        // أولًا: نص الحديث الشريف
         addSection("أولًا: نص الحديث الشريف",
                 hadithText, 21);
 
-        // ثانيًا: المصادر والتخريج
         StringBuilder sources = new StringBuilder();
 
         sources.append("الراوي:\n");
-        sources.append(TextUtils.isEmpty(narrator)
-                ? "غير متوفر في بيانات المصدر"
-                : narrator);
+        sources.append(valueOrDefault(narrator));
 
         sources.append("\n\nالمصدر والتخريج:\n");
-        sources.append(TextUtils.isEmpty(source)
-                ? "غير متوفر في بيانات المصدر"
-                : source);
+        sources.append(valueOrDefault(source));
 
         sources.append("\n\nدرجة الحديث:\n");
-        sources.append(TextUtils.isEmpty(grade)
-                ? "غير متوفر في بيانات المصدر"
-                : grade);
+        sources.append(valueOrDefault(grade));
 
         sources.append("\n\nرقم الحديث:\n");
-        sources.append(TextUtils.isEmpty(number)
-                ? "غير مذكور في بيانات المصدر"
-                : number);
+        sources.append(valueOrDefault(number));
 
         addSection("ثانيًا: المصادر والتخريج",
                 sources.toString(), 17);
 
-        // ثالثًا: شرح الحديث
         addSection("ثالثًا: شرح الحديث",
                 explanation, 18);
 
@@ -544,10 +726,8 @@ public class HadithActivity extends Activity {
                     benefits.toString(), 17);
         }
 
-        // التوقيع
         signature();
 
-        // أزرار النسخ والمشاركة
         card("نسخ تفاصيل الحديث", v ->
                 copyDetails(h));
 
@@ -556,6 +736,10 @@ public class HadithActivity extends Activity {
 
         card("العودة", v -> showHome());
     }
+
+    // =====================================
+    // التوقيع
+    // =====================================
 
     void signature() {
         LinearLayout sign = new LinearLayout(this);
@@ -586,6 +770,10 @@ public class HadithActivity extends Activity {
 
         box.addView(sign, p);
     }
+
+    // =====================================
+    // نسخ ومشاركة الحديث النبوي
+    // =====================================
 
     String buildDetails(JSONObject h) {
         return "قَبَس مِن نُور\n\n"
