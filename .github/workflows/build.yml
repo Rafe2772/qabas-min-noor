@@ -45,6 +45,12 @@ jobs:
           assert sum(len(v) for v in q.values()) == 6236
           print('OK')
           PY
+      - name: pages
+        run: |
+          set -euo pipefail
+          npm pack quran-meta@6.1.1
+          tar xzf quran-meta-6.1.1.tgz
+          node -e "import('./package/dist/hafs.js').then(m => { const p = m.PageList; if (p.length !== 606 || p[1] !== 1 || p[605] !== 6237) throw new Error('pages'); require('fs').writeFileSync('app/src/main/assets/pages.json', JSON.stringify(p)) })"
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
