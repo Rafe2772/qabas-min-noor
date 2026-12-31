@@ -8,6 +8,7 @@
 
     <application
         android:label="قَبَس مِن نُور"
+        android:icon="@drawable/ic_launcher"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
@@ -35,12 +36,4 @@
             android:name=".MainActivity$Reminder"
             android:exported="false">
 
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-
-        </receiver>
-
-    </application>
-</manifest>
+            <i
