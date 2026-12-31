@@ -16,6 +16,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".QuranActivity" android:exported="false" />
+
         <receiver android:name=".MainActivity$Reminder" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
