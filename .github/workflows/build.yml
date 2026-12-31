@@ -14,6 +14,37 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+      - name: data
+        run: |
+          set -euo pipefail
+          A=app/src/main/assets
+          mkdir -p $A/tafsir
+          Q=https://raw.githubusercontent.com/risan/quran-json/a96a0ff23b014d93cd4f0c2a2f95a72d9ab45fae/data/tanzil
+          T=https://raw.githubusercontent.com/spa5k/tafsir_api/3dc9adbd08e899343a55ae1883fb32dc6fa2e480/tafsir/ar-tafsir-ibn-kathir
+          F=https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/amiriquran
+          get() { curl -fsSL --retry 3 "$1" -o "$2"; }
+          get $Q/uthmani.json $A/quran.json
+          get $Q/chapters.json $A/chapters.json
+          get $F/AmiriQuran-Regular.ttf $A/quran.ttf
+          for i in $(seq 1 114); do get $T/$i.json $A/tafsir/$i.json; done
+          echo "adaebb377c60eba1bab6ef652959c7a0b4ccb4d0ca42145945c14ecdbeb4b761  $A/quran.json" | sha256sum -c
+          python3 - <<'PY'
+          import json
+          a = 'app/src/main/assets/'
+          load = lambda p: json.load(open(a + p, encoding='utf-8'))
+          q = load('quran.json')
+          c = load('chapters.json')['chapters']
+          assert len(q) == 114 and len(c) == 114
+          for s in c:
+              n = str(s['id'])
+              nums = list(range(1, s['total_verses'] + 1))
+              assert [v['verse'] for v in q[n]] == nums, 'quran ' + n
+              t = load('tafsir/' + n + '.json')
+              assert sorted(x['ayah'] for x in t) == nums, 'tafsir ' + n
+              assert all(x['text'].strip() for x in t), 'empty ' + n
+          assert sum(len(v) for v in q.values()) == 6236
+          print('OK')
+          PY
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
