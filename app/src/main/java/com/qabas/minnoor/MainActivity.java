@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
     void showHome() {
         title("قَبَس مِن نُور", 34);
         title("إعداد: محمد رافع", 15);
-        card("المصحف الشريف", 22, v -> toast("قريبًا إن شاء الله"));
+                card("المصحف الشريف", 22, v -> startActivity(new Intent(this, QuranActivity.class)));
         card("الأحاديث النبوية", 22, v -> toast("قريبًا إن شاء الله"));
         card("الأحاديث القدسية", 22, v -> toast("قريبًا إن شاء الله"));
         card("الأذكار", 22, v -> startActivity(
