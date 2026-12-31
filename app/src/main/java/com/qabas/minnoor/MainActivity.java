@@ -3,13 +3,18 @@ package com.qabas.minnoor;
 import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
+import android.graphics.*;
+import android.graphics.drawable.*;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
 import java.util.Calendar;
 
 public class MainActivity extends Activity {
+
+    static final int NAVY = Color.rgb(27, 42, 74);
+    static final int GOLD = Color.rgb(191, 155, 84);
+    static final int BEIGE = Color.rgb(245, 237, 220);
 
     static final String[] ADHKAR = {
         "سُبْحَانَ اللهِ وَبِحَمْدِهِ",
@@ -22,49 +27,48 @@ public class MainActivity extends Activity {
         "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ"
     };
 
+    LinearLayout box;
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        LinearLayout box = new LinearLayout(this);
+        box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        box.setPadding(48, 48, 48, 48);
+        box.setPadding(dp(18), dp(18), dp(18), dp(18));
 
-        box.addView(text("قَبَس مِن نُور", 32));
-        box.addView(text("إعداد: محمد رافع", 16));
+        if (getIntent().getBooleanExtra("adhkar", false)) {
+            showAdhkar();
+        } else {
+            showHome();
+        }
 
-        Button on = new Button(this);
-        on.setText("تشغيل التذكير كل 20 دقيقة");
-        on.setOnClickListener(v -> {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackground(pattern());
+        scroll.setFitsSystemWindows(true);
+        scroll.addView(box);
+        setContentView(scroll);
+        darkBarIcons();
+    }
+
+    void showHome() {
+        title("قَبَس مِن نُور", 34);
+        title("إعداد: محمد رافع", 15);
+        card("المصحف الشريف", 22, v -> toast("قريبًا إن شاء الله"));
+        card("الأحاديث النبوية", 22, v -> toast("قريبًا إن شاء الله"));
+        card("الأحاديث القدسية", 22, v -> toast("قريبًا إن شاء الله"));
+        card("الأذكار", 22, v -> startActivity(
+                new Intent(this, MainActivity.class).putExtra("adhkar", true)));
+        card("تشغيل التذكير كل 20 دقيقة", 17, v -> {
             prefs(this).edit().putBoolean("on", true).apply();
             Reminder.schedule(this);
             toast("تم التشغيل");
         });
-        box.addView(on);
-
-        Button off = new Button(this);
-        off.setText("إيقاف التذكير");
-        off.setOnClickListener(v -> {
+        card("إيقاف التذكير", 17, v -> {
             prefs(this).edit().putBoolean("on", false).apply();
             Reminder.cancel(this);
             toast("تم الإيقاف");
         });
-        box.addView(off);
-
-        box.addView(text("اضغط على الذكر للعد", 16));
-        for (String dhikr : ADHKAR) {
-            Button b = new Button(this);
-            b.setText(dhikr);
-            b.setTextSize(20);
-            final int[] count = {0};
-            b.setOnClickListener(v -> b.setText(dhikr + "\n(" + (++count[0]) + ")"));
-            box.addView(b);
-        }
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFitsSystemWindows(true);
-        scroll.addView(box);
-        setContentView(scroll);
 
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
@@ -73,14 +77,86 @@ public class MainActivity extends Activity {
         }
     }
 
-    TextView text(String s, int size) {
+    void showAdhkar() {
+        title("الأذكار", 30);
+        title("اضغط على الذكر للعد", 15);
+        for (String dhikr : ADHKAR) {
+            final int[] count = {0};
+            card(dhikr, 21, v -> ((TextView) v).setText(dhikr + "\n" + (++count[0])));
+        }
+    }
+
+    int dp(int n) {
+        return (int) (n * getResources().getDisplayMetrics().density);
+    }
+
+    void title(String s, int size) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(size);
-        t.setTextColor(Color.rgb(20, 90, 60));
+        t.setTextColor(NAVY);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(0, 16, 0, 16);
-        return t;
+        t.setPadding(0, dp(6), 0, dp(6));
+        box.addView(t);
+    }
+
+    void card(String s, int size, View.OnClickListener click) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(size);
+        t.setTextColor(Color.rgb(240, 214, 150));
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(14), dp(18), dp(14), dp(18));
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(NAVY);
+        shape.setCornerRadius(dp(18));
+        shape.setStroke(dp(2), GOLD);
+        t.setBackground(shape);
+        t.setOnClickListener(click);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(0, dp(7), 0, dp(7));
+        box.addView(t, p);
+    }
+
+    // خلفية بيج عليها نجوم ثمانية ذهبية خفيفة
+    Drawable pattern() {
+        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(dp(1));
+        paint.setColor(Color.argb(55, 191, 155, 84));
+        return new Drawable() {
+            @Override
+            public void draw(Canvas canvas) {
+                canvas.drawColor(BEIGE);
+                int cell = dp(80);
+                float r = dp(22);
+                for (int x = 0; x < getBounds().width() + cell; x += cell) {
+                    for (int y = 0; y < getBounds().height() + cell; y += cell) {
+                        canvas.save();
+                        canvas.translate(x, y);
+                        canvas.drawRect(-r, -r, r, r, paint);
+                        canvas.rotate(45);
+                        canvas.drawRect(-r, -r, r, r, paint);
+                        canvas.restore();
+                    }
+                }
+            }
+            @Override public void setAlpha(int a) { }
+            @Override public void setColorFilter(ColorFilter f) { }
+            @Override public int getOpacity() { return PixelFormat.OPAQUE; }
+        };
+    }
+
+    void darkBarIcons() {
+        getWindow().getDecorView().setBackgroundColor(BEIGE);
+        if (Build.VERSION.SDK_INT >= 30) {
+            int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            getWindow().getInsetsController().setSystemBarsAppearance(light, light);
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        }
     }
 
     void toast(String s) {
@@ -114,7 +190,6 @@ public class MainActivity extends Activity {
             schedule(c);
             if (!"REMIND".equals(intent.getAction())) return;
 
-            // لا تنبيهات من 11 مساءً إلى 6 صباحاً
             int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
             if (hour >= 23 || hour < 6) return;
 
