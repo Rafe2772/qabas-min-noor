@@ -576,7 +576,7 @@ public class QuranActivity extends Activity {
             String type = line.optString("type", "blank");
             if ("blank".equals(type)) {
                 View blank = new View(this);
-                sheet.addView(blank, new LinearLayout.LayoutParams(-1, 0, 1));
+                sheet.addView(blank, new LinearLayout.LayoutParams(-1, dp(Math.max(28, size + 8))));
                 continue;
             }
             if ("surah_name".equals(type)) {
@@ -585,13 +585,13 @@ public class QuranActivity extends Activity {
                 heading.setTypeface(font);
                 heading.setBackground(frame(Color.rgb(239, 248, 239), 1, 5));
                 heading.setGravity(Gravity.CENTER);
-                sheet.addView(heading, new LinearLayout.LayoutParams(-1, 0, 1));
+                sheet.addView(heading, new LinearLayout.LayoutParams(-1, dp(Math.max(30, size + 10))));
                 continue;
             }
             if ("basmallah".equals(type)) {
                 TextView b = text("﷽", size + 2, Color.rgb(30, 105, 65));
                 b.setTypeface(basmallahTypeface);
-                sheet.addView(b, new LinearLayout.LayoutParams(-1, 0, 1));
+                sheet.addView(b, new LinearLayout.LayoutParams(-1, dp(Math.max(30, size + 10))));
                 continue;
             }
 
@@ -656,7 +656,7 @@ public class QuranActivity extends Activity {
                 }
             }
             if (centered) row.setGravity(Gravity.CENTER);
-            sheet.addView(row, new LinearLayout.LayoutParams(-1, 0, 1));
+            sheet.addView(row, new LinearLayout.LayoutParams(-1, dp(Math.max(30, size + 10))));
         }
 
         ScrollView scroll = new ScrollView(this);
