@@ -694,7 +694,7 @@ public class QuranActivity extends Activity {
                     if (glyph.isEmpty()) continue;
 
                     boolean marker = "marker".equals(word.optString("kind"));
-                    int wordColor = marker ? gold : Color.BLACK;
+                    int wordColor = Color.BLACK;
                     TextView token = new TextView(this);
                     token.setText(glyph);
                     token.setTypeface(pageTypeface);
