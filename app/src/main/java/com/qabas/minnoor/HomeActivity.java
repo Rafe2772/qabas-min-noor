@@ -7,15 +7,13 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
-import java.io.*;
-import org.json.JSONObject;
 
 public class HomeActivity extends Activity {
 
     static final int GREEN = Color.rgb(28, 66, 47);
-    static final int GOLD = Color.rgb(176, 142, 80);
-    static final int IVORY = Color.rgb(250, 247, 238);
-    static final int MINT = Color.rgb(228, 237, 228);
+    static final int GOLD = Color.rgb(150, 118, 58);
+    static final int IVORY = Color.rgb(244, 238, 222);
+    static final int CARD = Color.rgb(251, 247, 235);
 
     @Override
     protected void onCreate(Bundle state) {
@@ -23,17 +21,23 @@ public class HomeActivity extends Activity {
 
         LinearLayout page = column();
         page.setPadding(dp(16), dp(12), dp(16), dp(16));
-        page.addView(text("قَبَسٌ مِنْ نُور", 32, GREEN));
-        page.addView(text("تطبيق القرآن والسنة والأذكار\nإعداد: محمد رافع", 14, GOLD));
+        page.addView(text("قَبَسٌ مِنْ نُور", 36, GREEN));
+        page.addView(text("تطبيق القرآن والسنة والأذكار", 16, GOLD));
+
+        TextView credit = text("إعداد وتقديم\nالأستاذ محمد رافع", 21, CARD);
+        credit.setTypeface(Typeface.DEFAULT_BOLD);
+        credit.setPadding(dp(10), dp(12), dp(10), dp(12));
+        credit.setBackground(shape(GREEN, GOLD, 22));
+        add(page, credit);
 
         MainActivity.Hadith h = MainActivity.PROPHET_HADITHS[0];
         LinearLayout today = column();
-        today.setBackground(shape(Color.WHITE, GOLD, 20));
-        today.setPadding(dp(14), dp(10), dp(14), dp(10));
-        today.addView(text("❖ قَبَسُ اليَوْم ❖", 20, GOLD));
-        today.addView(text("«" + h.text + "»", 19, Color.BLACK));
-        today.addView(text(h.narrator + "\n" + h.source, 13, GOLD));
-        TextView share = text("مشاركة ⤴", 15, GREEN);
+        today.setBackground(shape(CARD, GOLD, 20));
+        today.setPadding(dp(16), dp(10), dp(16), dp(10));
+        today.addView(text("❖ قَبَسُ اليَوْم ❖", 21, GOLD));
+        today.addView(text("«" + h.text + "»", 21, Color.rgb(35, 35, 30)));
+        today.addView(text(h.narrator + "\n" + h.source, 14, GOLD));
+        TextView share = text("مشاركة ⤴", 17, GREEN);
         share.setOnClickListener(v -> startActivity(Intent.createChooser(
                 new Intent(Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(Intent.EXTRA_TEXT, h.text + "\n" + h.source),
@@ -41,32 +45,29 @@ public class HomeActivity extends Activity {
         today.addView(share);
         add(page, today);
 
-        page.addView(text("الأقسام الرئيسة", 20, GREEN));
+        page.addView(text("الأقسام الرئيسة", 22, GREEN));
         add(page, row(
                 tile("📖\nالقرآن الكريم", () -> open(QuranActivity.class)),
                 tile("📜\nالأحاديث النبوية", () -> open(HadithActivity.class))));
+        add(page, tile("📚\nالصحيحان بالسند", () -> open(SahihActivity.class)));
         add(page, row(
                 tile("✨\nالأحاديث القدسية", () -> startActivity(
                         new Intent(this, HadithActivity.class).putExtra("qudsi", true))),
                 tile("📿\nالأذكار", this::adhkar)));
 
-        LinearLayout remind = column();
-        remind.setBackground(shape(MINT, MINT, 16));
-        remind.setPadding(dp(14), dp(10), dp(14), dp(10));
-        TextView verse = text(verse(), 22, GREEN);
-        verse.setTypeface(Typeface.createFromAsset(getAssets(), "quran.ttf"));
-        remind.addView(verse);
         Switch toggle = new Switch(this);
         toggle.setText("تذكير بالذكر كل 20 دقيقة");
+        toggle.setTextSize(17);
         toggle.setTextColor(GREEN);
+        toggle.setPadding(dp(16), dp(16), dp(16), dp(16));
+        toggle.setBackground(shape(CARD, GOLD, 16));
         toggle.setChecked(MainActivity.prefs(this).getBoolean("on", false));
         toggle.setOnCheckedChangeListener((button, on) -> {
             MainActivity.prefs(this).edit().putBoolean("on", on).apply();
             if (on) MainActivity.Reminder.schedule(this);
             else MainActivity.Reminder.cancel(this);
         });
-        remind.addView(toggle);
-        add(page, remind);
+        add(page, toggle);
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(page);
@@ -75,7 +76,7 @@ public class HomeActivity extends Activity {
                 tab("🏠\nالرئيسية", () -> scroll.smoothScrollTo(0, 0)),
                 tab("📖\nالمصحف", () -> open(QuranActivity.class)),
                 tab("🌙\nالأذكار", this::adhkar));
-        nav.setBackgroundColor(Color.WHITE);
+        nav.setBackgroundColor(CARD);
 
         LinearLayout root = column();
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -91,24 +92,6 @@ public class HomeActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) {
             requestPermissions(
                     new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
-        }
-    }
-
-    // الكلمات الخمس الأخيرة من سورة الرعد آية ٢٨ من ملف المصحف
-    String verse() {
-        try (InputStream in = getAssets().open("quran.json");
-             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[16384];
-            int n;
-            while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
-            String[] w = new JSONObject(out.toString("UTF-8"))
-                    .getJSONArray("13").getJSONObject(27)
-                    .getString("text").split(" ");
-            int i = w.length - 5;
-            return w[i] + " " + w[i + 1] + " " + w[i + 2] + " "
-                    + w[i + 3] + " " + w[i + 4];
-        } catch (Exception e) {
-            return "";
         }
     }
 
@@ -138,7 +121,7 @@ public class HomeActivity extends Activity {
 
     void add(LinearLayout parent, View child) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.setMargins(0, dp(6), 0, dp(6));
+        p.setMargins(0, dp(7), 0, dp(7));
         parent.addView(child, p);
     }
 
@@ -148,21 +131,22 @@ public class HomeActivity extends Activity {
         t.setTextSize(size);
         t.setTextColor(color);
         t.setGravity(Gravity.CENTER);
+        t.setLineSpacing(0, 1.2f);
         t.setPadding(0, dp(4), 0, dp(4));
         return t;
     }
 
     TextView tab(String label, Runnable action) {
-        TextView t = text(label, 13, GREEN);
+        TextView t = text(label, 14, GREEN);
         t.setOnClickListener(v -> action.run());
         return t;
     }
 
     TextView tile(String label, Runnable action) {
         TextView t = tab(label, action);
-        t.setTextSize(17);
+        t.setTextSize(18);
         t.setPadding(dp(6), dp(18), dp(6), dp(18));
-        t.setBackground(shape(Color.WHITE, Color.rgb(150, 175, 155), 16));
+        t.setBackground(shape(CARD, GOLD, 16));
         return t;
     }
 
@@ -178,3 +162,4 @@ public class HomeActivity extends Activity {
         return (int) (n * getResources().getDisplayMetrics().density);
     }
 }
+// نهاية الملف
