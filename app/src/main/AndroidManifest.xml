@@ -29,6 +29,19 @@
         <activity android:name=".HisnActivity" android:exported="false" />
         <activity android:name=".PrayerTimesActivity" android:exported="false" />
         <activity android:name=".TodayVerseActivity" android:exported="false" />
+        <activity android:name=".AdhkarReminderActivity" android:exported="false" />
+
+        <receiver
+            android:name=".AdhkarAlarmReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="ADHKAR_MORNING" />
+                <action android:name="ADHKAR_EVENING" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".MainActivity$Reminder"
