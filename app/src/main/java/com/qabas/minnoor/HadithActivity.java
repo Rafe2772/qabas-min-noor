@@ -543,7 +543,7 @@ public class HadithActivity extends Activity {
                 + getValue(h, "number")
                 + "\n\nشرح الحديث:\n"
                 + getValue(h, "explanation")
-                + "\n\nإعداد وتقديم أستاذ محمد رافع";
+                + "\n\nأعداد وتقديم\nأستاذ\nمحمد رافع عبدالله عبدالونيس";
     }
 
     void copyQudsiDetails(JSONObject h) {
@@ -756,7 +756,7 @@ public class HadithActivity extends Activity {
         sign.addView(ornament);
 
         TextView text = new TextView(this);
-        text.setText("إعداد وتقديم\nأستاذ محمد رافع");
+        text.setText("أعداد وتقديم\nأستاذ\nمحمد رافع عبدالله عبدالونيس");
         text.setTextColor(Color.rgb(245, 220, 166));
         text.setTextSize(20);
         text.setTypeface(Typeface.SERIF, Typeface.BOLD);
@@ -787,7 +787,7 @@ public class HadithActivity extends Activity {
                 + getValue(h, "grade")
                 + "\n\nشرح الحديث:\n"
                 + getValue(h, "explanation")
-                + "\n\nإعداد وتقديم أستاذ محمد رافع";
+                + "\n\nأعداد وتقديم\nأستاذ\nمحمد رافع عبدالله عبدالونيس";
     }
 
     void copyDetails(JSONObject h) {

@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -26,6 +27,32 @@
         <activity android:name=".QuranActivity" android:exported="false" />
         <activity android:name=".SahihActivity" android:exported="false" />
         <activity android:name=".HisnActivity" android:exported="false" />
+        <activity android:name=".PrayerTimesActivity" android:exported="false" />
+        <activity android:name=".TodayVerseActivity" android:exported="false" />
+        <activity android:name=".AdhkarReminderActivity" android:exported="false" />
+
+        <receiver
+            android:name=".KhatmaReminderReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="KHATMA_DAILY_REMINDER" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".AdhkarAlarmReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="ADHKAR_MORNING" />
+                <action android:name="ADHKAR_EVENING" />
+                <action android:name="ADHKAR_SLEEP" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".MainActivity$Reminder"

@@ -52,6 +52,22 @@ jobs:
             get $T/$i.json $A/tafsir/$i.json
           done
 
+          # أسباب النزول: بيانات مبنية على كتاب صحيح أسباب النزول (دراسة حديثية)
+          ASBAB=https://raw.githubusercontent.com/mostafaahmed97/asbab-al-nuzul-dataset/8657704d68fcd9043c8fbf1b7206962e925fd15b/data/structured/json/all.json
+          get $ASBAB $A/asbab.json
+
+          python3 - <<'PY'
+          import json
+          path = 'app/src/main/assets/asbab.json'
+          data = json.load(open(path, encoding='utf-8'))
+          assert isinstance(data, list) and data, 'invalid asbab dataset'
+          for item in data:
+              assert 1 <= int(item['surah']) <= 114, 'invalid surah'
+              assert item['ayahs'] and all(int(x) > 0 for x in item['ayahs']), 'invalid ayahs'
+              assert item['occasions'] and all(str(x).strip() for x in item['occasions']), 'empty occasion'
+          print('Asbab dataset OK:', len(data), 'records')
+          PY
+
           echo "adaebb377c60eba1bab6ef652959c7a0b4ccb4d0ca42145945c14ecdbeb4b761  $A/quran.json" | sha256sum -c
 
           python3 - <<'PY'
@@ -120,6 +136,38 @@ jobs:
           npm pack quran-meta@6.1.1
           tar xzf quran-meta-6.1.1.tgz
           node -e "import('./package/dist/hafs.js').then(m => { const p = m.PageList; if (p.length !== 606 || p[1] !== 1 || p[605] !== 6237) throw new Error('pages'); require('fs').writeFileSync('app/src/main/assets/pages.json', JSON.stringify(p)) })"
+
+      # صفحات مصحف المدينة المنورة: 604 صفحة، 15 سطرًا لكل صفحة
+      - name: madinah mushaf pages
+        run: |
+          set -euo pipefail
+          A=app/src/main/assets/mushaf-pages
+          mkdir -p "$A"
+          BASE=https://raw.githubusercontent.com/manaf/KFGQPC-Madinah-Mushaf/dad9cf67588ab66c914c155924d8a3699704a03d/data/pages
+          for i in $(seq -w 1 604); do
+            curl -fsSL --retry 3 "$BASE/page-$i.json" -o "$A/page-$i.json"
+          done
+          python3 - <<'PY'
+          import json, pathlib
+          root = pathlib.Path('app/src/main/assets/mushaf-pages')
+          files = sorted(root.glob('page-*.json'))
+          assert len(files) == 604, f'expected 604 pages, got {len(files)}'
+          expected_word_id = 1
+          for number, path in enumerate(files, 1):
+              data = json.loads(path.read_text(encoding='utf-8'))
+              assert data.get('page') == number, f'page number mismatch: {path}'
+              lines = data.get('lines', [])
+              assert len(lines) == 15, f'{path}: expected 15 lines, got {len(lines)}'
+              assert [line.get('line') for line in lines] == list(range(1, 16)), f'{path}: invalid line numbering'
+              for line in lines:
+                  assert line.get('type') in ('text', 'surah_name', 'basmallah', 'blank'), f'{path}: unknown line type'
+                  for word in line.get('words', []):
+                      assert word.get('word_id') == expected_word_id, f'{path}: word id gap at {expected_word_id}'
+                      assert word.get('location') and word.get('qpcV2'), f'{path}: incomplete word record'
+                      expected_word_id += 1
+          assert expected_word_id == 83669, f'unexpected total word records: {expected_word_id - 1}'
+          print('Madinah Mushaf page data OK: 604 pages, 15 lines per page, 83668 word records')
+          PY
 
       - name: qudsi
         run: |

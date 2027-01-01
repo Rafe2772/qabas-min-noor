@@ -5,6 +5,8 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
@@ -20,12 +22,17 @@ public class HisnActivity extends Activity {
     static final int IVORY = Color.rgb(244, 238, 222);
     static final int CARD = Color.rgb(251, 247, 235);
     static final int DONE = Color.rgb(219, 232, 214);
+    static final String AUDIO_BASE =
+            "https://raw.githubusercontent.com/rn0x/Adhkar-json/93dc3fc489e4291da8816265920b3cb7e2c3b569";
 
     JSONArray data;
     boolean inSection = false;
     ProgressBar bar;
     TextView summary;
-    int finished, total;
+    int finished, total, activeSectionId;
+    MediaPlayer player;
+    TextView playingButton;
+    ScrollView activeScroll;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -39,7 +46,13 @@ public class HisnActivity extends Activity {
             int n;
             while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
             data = new JSONArray(out.toString("UTF-8"));
-            showHome();
+            int requestedSection = getIntent().getIntExtra("hisn_section", -1);
+            JSONObject requested = findSection(requestedSection);
+            if (requested != null) {
+                showSection(requestedSection, requested.optString("category", "أذكار"), 0);
+            } else {
+                showHome();
+            }
         } catch (Exception e) {
             Toast.makeText(this, "تعذر فتح الأذكار", Toast.LENGTH_LONG).show();
             finish();
@@ -48,42 +61,75 @@ public class HisnActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (inSection) showHome();
-        else super.onBackPressed();
+        if (inSection) {
+            stopAudio();
+            showHome();
+        } else super.onBackPressed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        stopAudio();
+        super.onDestroy();
     }
 
     void showHome() {
         inSection = false;
         LinearLayout box = column();
         box.addView(header("حصن المسلم", "أذكار يومك"));
-        section(box, 1, "🌤\nأذكار الصباح والمساء");
-        section(box, 2, "🌙\nأذكار النوم");
-        section(box, 3, "☀\nأذكار الاستيقاظ");
+
+        int lastId = MainActivity.prefs(this).getInt("hisn_last_section", -1);
+        int lastIndex = MainActivity.prefs(this).getInt("hisn_last_index", 0);
+        JSONObject last = findSection(lastId);
+        if (last != null) {
+            TextView resume = text("▶ متابعة من حيث توقفت\n"
+                    + last.optString("category"), 19, CARD);
+            resume.setTypeface(Typeface.DEFAULT_BOLD);
+            resume.setBackground(shape(GREEN, GOLD, 18));
+            resume.setPadding(dp(12), dp(16), dp(12), dp(16));
+            resume.setOnClickListener(v -> showSection(lastId,
+                    last.optString("category"), lastIndex));
+            add(box, resume);
+        }
+
+        TextView hint = text("جميع أبواب حصن المسلم", 18, GOLD);
+        box.addView(hint);
+        for (int i = 0; i < data.length(); i++) {
+            JSONObject section = data.optJSONObject(i);
+            if (section == null) continue;
+            int id = section.optInt("id");
+            String label = section.optString("category", "أذكار");
+            JSONArray list = section.optJSONArray("array");
+            int count = list == null ? 0 : list.length();
+            TextView t = text(label + "\n" + count + " من الأذكار", 18, GREEN);
+            t.setBackground(shape(CARD, GOLD, 18));
+            t.setPadding(dp(12), dp(14), dp(12), dp(14));
+            t.setOnClickListener(v -> showSection(id, label, 0));
+            add(box, t);
+        }
         show(box);
     }
 
-    void section(LinearLayout box, int id, String label) {
-        TextView t = text(label, 22, GREEN);
-        t.setBackground(shape(CARD, GOLD, 20));
-        t.setPadding(dp(12), dp(22), dp(12), dp(22));
-        t.setOnClickListener(v -> showSection(id, label));
-        add(box, t);
-    }
-
-    void showSection(int id, String label) {
-        JSONArray list = null;
+    JSONObject findSection(int id) {
         for (int i = 0; i < data.length(); i++) {
             JSONObject c = data.optJSONObject(i);
-            if (c.optInt("id") == id) list = c.optJSONArray("array");
+            if (c != null && c.optInt("id") == id) return c;
         }
+        return null;
+    }
+
+    void showSection(int id, String label, int resumeIndex) {
+        stopAudio();
+        JSONObject section = findSection(id);
+        JSONArray list = section == null ? null : section.optJSONArray("array");
         if (list == null) return;
         inSection = true;
+        activeSectionId = id;
         total = list.length();
         finished = 0;
 
         LinearLayout box = column();
-        box.addView(header(label.substring(label.indexOf('\n') + 1),
-                "اضغط على الذكر للعد"));
+        box.addView(header(label, "اضغط على الذكر للعد"));
 
         summary = text("", 16, GOLD);
         box.addView(summary);
@@ -93,15 +139,19 @@ public class HisnActivity extends Activity {
         box.addView(bar);
 
         String day = new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date());
+        ArrayList<View> cards = new ArrayList<>();
 
         for (int i = 0; i < list.length(); i++) {
             JSONObject item = list.optJSONObject(i);
+            if (item == null) continue;
+            final int itemIndex = i;
             int repeat = Math.max(1, item.optInt("count", 1));
             String key = "hisn_" + id + "_" + i;
             String saved = MainActivity.prefs(this).getString(key, "");
             final int[] count = {0};
             if (saved.startsWith(day + ":")) {
-                count[0] = Integer.parseInt(saved.substring(day.length() + 1));
+                try { count[0] = Integer.parseInt(saved.substring(day.length() + 1)); }
+                catch (Exception ignored) { count[0] = 0; }
             }
             if (count[0] >= repeat) finished++;
 
@@ -112,6 +162,7 @@ public class HisnActivity extends Activity {
                     Color.rgb(35, 35, 30));
             body.setLineSpacing(0, 1.6f);
             card.addView(body);
+
             TextView counter = text("", 19, CARD);
             counter.setTypeface(Typeface.DEFAULT_BOLD);
             counter.setBackground(shape(GREEN, GOLD, 30));
@@ -120,6 +171,9 @@ public class HisnActivity extends Activity {
             paint(card, counter, count[0], repeat);
 
             card.setOnClickListener(v -> {
+                MainActivity.prefs(this).edit()
+                        .putInt("hisn_last_section", id)
+                        .putInt("hisn_last_index", itemIndex).apply();
                 if (count[0] >= repeat) return;
                 count[0]++;
                 MainActivity.prefs(this).edit()
@@ -131,7 +185,17 @@ public class HisnActivity extends Activity {
                     progress();
                 }
             });
+
+            String audio = item.optString("audio", "");
+            if (!audio.isEmpty()) {
+                TextView listen = text("▶ استماع للذكر", 16, GREEN);
+                listen.setBackground(shape(DONE, GOLD, 14));
+                listen.setPadding(dp(8), dp(8), dp(8), dp(8));
+                listen.setOnClickListener(v -> playAudio(AUDIO_BASE + audio, listen));
+                add(card, listen);
+            }
             add(box, card);
+            cards.add(card);
         }
 
         TextView reset = text("البدء من جديد", 17, GREEN);
@@ -141,11 +205,63 @@ public class HisnActivity extends Activity {
                 MainActivity.prefs(this).edit()
                         .remove("hisn_" + id + "_" + i).apply();
             }
-            showSection(id, label);
+            showSection(id, label, 0);
         });
         add(box, reset);
         progress();
         show(box);
+
+        if (resumeIndex > 0 && resumeIndex < cards.size()) {
+            View target = cards.get(resumeIndex);
+            target.post(() -> {
+                if (activeScroll != null) activeScroll.smoothScrollTo(0, target.getTop());
+            });
+        }
+    }
+
+    void playAudio(String url, TextView button) {
+        stopAudio();
+        playingButton = button;
+        button.setText("⏳ جارٍ التحميل...");
+        try {
+            player = new MediaPlayer();
+            player.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            player.setDataSource(url);
+            player.setOnPreparedListener(mp -> {
+                mp.start();
+                button.setText("⏸ جارٍ الاستماع");
+            });
+            player.setOnCompletionListener(mp -> {
+                button.setText("▶ استماع للذكر");
+                stopAudio();
+            });
+            player.setOnErrorListener((mp, what, extra) -> {
+                button.setText("▶ استماع للذكر");
+                stopAudio();
+                Toast.makeText(this, "تعذر تشغيل الصوت، تحقق من الاتصال بالإنترنت",
+                        Toast.LENGTH_LONG).show();
+                return true;
+            });
+            player.prepareAsync();
+        } catch (Exception e) {
+            button.setText("▶ استماع للذكر");
+            stopAudio();
+            Toast.makeText(this, "تعذر تشغيل الصوت", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    void stopAudio() {
+        if (player != null) {
+            try { if (player.isPlaying()) player.stop(); } catch (Exception ignored) {}
+            try { player.release(); } catch (Exception ignored) {}
+            player = null;
+        }
+        if (playingButton != null) {
+            playingButton.setText("▶ استماع للذكر");
+            playingButton = null;
+        }
     }
 
     void paint(View card, TextView counter, int count, int repeat) {
@@ -185,6 +301,7 @@ public class HisnActivity extends Activity {
     void show(LinearLayout box) {
         box.setPadding(dp(16), dp(14), dp(16), dp(20));
         ScrollView scroll = new ScrollView(this);
+        activeScroll = scroll;
         scroll.setFitsSystemWindows(true);
         scroll.addView(box);
         setContentView(scroll);
@@ -214,4 +331,3 @@ public class HisnActivity extends Activity {
         return (int) (n * getResources().getDisplayMetrics().density);
     }
 }
-// نهاية الملف
