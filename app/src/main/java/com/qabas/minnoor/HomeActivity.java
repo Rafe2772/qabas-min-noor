@@ -1,6 +1,7 @@
 package com.qabas.minnoor;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
@@ -48,8 +49,7 @@ public class HomeActivity extends Activity {
         page.addView(text("الأقسام الرئيسة", 22, GREEN));
         add(page, row(
                 tile("📖\nالقرآن الكريم", () -> open(QuranActivity.class)),
-                tile("📜\nالأحاديث النبوية", () -> open(HadithActivity.class))));
-        add(page, tile("📚\nالصحيحان بالسند", () -> open(SahihActivity.class)));
+                tile("📜\nالأحاديث النبوية", this::hadithMenu)));
         add(page, row(
                 tile("✨\nالأحاديث القدسية", () -> startActivity(
                         new Intent(this, HadithActivity.class).putExtra("qudsi", true))),
@@ -93,6 +93,15 @@ public class HomeActivity extends Activity {
             requestPermissions(
                     new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         }
+    }
+
+    void hadithMenu() {
+        String[] items = {"أحاديث مشروحة (تحتاج إنترنت)", "صحيح البخاري ومسلم بالسند"};
+        new AlertDialog.Builder(this)
+                .setTitle("الأحاديث النبوية")
+                .setItems(items, (dialog, which) -> open(
+                        which == 0 ? HadithActivity.class : SahihActivity.class))
+                .show();
     }
 
     void open(Class<?> screen) {
