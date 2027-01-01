@@ -573,6 +573,11 @@ public class QuranActivity extends Activity {
         int screenHeight = getResources().getDisplayMetrics().heightPixels;
         int lineHeight = Math.max(34, Math.min(52,
                 (screenHeight - dp(190)) / 15));
+        // احسب مساحة السطر الفعلية حتى لا تتجاوز الحروف والزخارف إطار الصفحة.
+        float density = getResources().getDisplayMetrics().density;
+        float availableLineWidth = getResources().getDisplayMetrics().widthPixels - dp(54);
+        Paint measurePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        measurePaint.setTypeface(pageTypeface);
 
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
@@ -626,6 +631,27 @@ public class QuranActivity extends Activity {
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER);
             row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            row.setClipChildren(true);
+
+            // قياس مجموع محارف السطر بخط الصفحة نفسه ثم تصغيرها بنسبة موحدة.
+            float measuredLineWidth = 0f;
+            if (words != null) {
+                measurePaint.setTextSize(size * density);
+                for (int w = 0; w < words.length(); w++) {
+                    JSONObject word = words.optJSONObject(w);
+                    if (word == null) continue;
+                    String glyph = word.optString("qpcV2");
+                    if (!glyph.isEmpty()) {
+                        boolean marker = "marker".equals(word.optString("kind"));
+                        measuredLineWidth += measurePaint.measureText(glyph) + dp(marker ? 4 : 2);
+                    }
+                }
+            }
+            float widthScale = measuredLineWidth > 0
+                    ? Math.min(1f, availableLineWidth / measuredLineWidth) : 1f;
+            float heightScale = Math.min(1f,
+                    (lineHeight * density - dp(4)) / (size * density * 1.45f));
+            float lineScale = Math.max(0.35f, Math.min(widthScale, heightScale));
 
             if (words != null) {
                 for (int w = 0; w < words.length(); w++) {
@@ -646,7 +672,7 @@ public class QuranActivity extends Activity {
                     TextView token = new TextView(this);
                     token.setText(glyph);
                     token.setTypeface(pageTypeface);
-                    token.setTextSize(size);
+                    token.setTextSize(size * lineScale);
                     token.setTextColor(wordColor);
                     token.setGravity(Gravity.CENTER);
                     token.setIncludeFontPadding(false);
@@ -683,19 +709,36 @@ public class QuranActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(bar(
                 button("السابقة", () -> turn(page - 1, 0)),
-                button(playing > 0 ? "■ إيقاف" : "▶ المنشاوي", () -> {
-                    if (playing > 0) { stop(); turn(page, 0); }
-                    else {
-                        int firstIdOnPage = firstGlobalId(data.optJSONArray("lines"));
-                        if (firstIdOnPage > 0) play(firstIdOnPage);
-                    }
-                }),
                 button(number(page), () -> { }),
                 button("التالية", () -> turn(page + 1, 0))
         ));
+        // زر التلاوة ثابت أسفل الصفحة وخارج منطقة التمرير.
+        root.addView(playbackButton(data));
         root.addView(text("مصحف المدينة المنورة • رواية حفص", 11,
                 Color.rgb(35, 125, 70)));
         show(root);
+    }
+
+    TextView playbackButton(JSONObject data) {
+        TextView control = new TextView(this);
+        control.setText(playing > 0 ? "■ إيقاف التلاوة" : "▶ تشغيل القرآن الكريم");
+        control.setTextSize(17);
+        control.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        control.setTextColor(Color.WHITE);
+        control.setGravity(Gravity.CENTER);
+        control.setMinHeight(dp(48));
+        control.setPadding(dp(12), dp(8), dp(12), dp(8));
+        control.setBackground(frame(Color.rgb(35, 125, 70), 1, 8));
+        control.setOnClickListener(v -> {
+            if (playing > 0) {
+                stop();
+                turn(page, 0);
+            } else {
+                int firstIdOnPage = firstGlobalId(data.optJSONArray("lines"));
+                if (firstIdOnPage > 0) play(firstIdOnPage);
+            }
+        });
+        return control;
     }
 
     int firstGlobalId(JSONArray lines) {
