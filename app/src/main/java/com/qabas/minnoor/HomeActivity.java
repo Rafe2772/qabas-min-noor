@@ -21,15 +21,22 @@ public class HomeActivity extends Activity {
         super.onCreate(state);
 
         LinearLayout page = column();
-        page.setPadding(dp(16), dp(12), dp(16), dp(16));
-        page.addView(text("قَبَسٌ مِنْ نُور", 36, GREEN));
-        page.addView(text("تطبيق القرآن والسنة والأذكار", 16, GOLD));
+        page.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        page.setPadding(dp(16), dp(16), dp(16), dp(22));
 
-        TextView credit = text("أعداد وتقديم\nأستاذ\nمحمد رافع عبدالله عبدالونيس", 21, CARD);
+        LinearLayout brand = column();
+        brand.setGravity(Gravity.CENTER);
+        brand.setBackground(shape(GREEN, GOLD, 24));
+        brand.setPadding(dp(14), dp(14), dp(14), dp(14));
+        TextView appName = text("قَبَسٌ مِنْ نُور", 30, CARD);
+        appName.setTypeface(Typeface.DEFAULT_BOLD);
+        brand.addView(appName);
+        brand.addView(text("تطبيق القرآن والسنة والأذكار", 15, 0xFFE8D9B7));
+        TextView credit = text("أعداد وتقديم\nأستاذ\nمحمد رافع عبدالله عبدالونيس", 16, CARD);
         credit.setTypeface(Typeface.DEFAULT_BOLD);
-        credit.setPadding(dp(10), dp(12), dp(10), dp(12));
-        credit.setBackground(shape(GREEN, GOLD, 22));
-        add(page, credit);
+        credit.setPadding(0, dp(8), 0, 0);
+        brand.addView(credit);
+        add(page, brand);
 
         MainActivity.Hadith h = MainActivity.PROPHET_HADITHS[0];
         LinearLayout today = column();
@@ -47,16 +54,17 @@ public class HomeActivity extends Activity {
         add(page, today);
         add(page, benefitCard());
 
-        page.addView(text("الأقسام الرئيسة", 22, GREEN));
-        add(page, tile("🌿\\nآية اليوم", () -> open(TodayVerseActivity.class)));
+        sectionTitle(page, "اكتشف التطبيق");
         add(page, row(
-                tile("📖\nالقرآن الكريم", () -> open(QuranActivity.class)),
-                tile("📜\nالأحاديث النبوية", this::hadithMenu)));
+                tile("🌿\nآية اليوم", () -> open(TodayVerseActivity.class)),
+                tile("📖\nالقرآن الكريم", () -> open(QuranActivity.class))));
         add(page, row(
+                tile("📜\nالأحاديث النبوية", this::hadithMenu),
                 tile("✨\nالأحاديث القدسية", () -> startActivity(
-                        new Intent(this, HadithActivity.class).putExtra("qudsi", true))),
-                tile("📿\nحصن المسلم", () -> open(HisnActivity.class))));
-        add(page, tile("🕌\nمواقيت الصلاة", () -> open(PrayerTimesActivity.class)));
+                        new Intent(this, HadithActivity.class).putExtra("qudsi", true)))));
+        add(page, row(
+                tile("📿\nحصن المسلم", () -> open(HisnActivity.class)),
+                tile("🕌\nمواقيت الصلاة", () -> open(PrayerTimesActivity.class))));
         add(page, tile("🔔\nتنبيهات أذكار الصباح والمساء",
                 () -> open(AdhkarReminderActivity.class)));
 
@@ -75,17 +83,25 @@ public class HomeActivity extends Activity {
         add(page, toggle);
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         scroll.addView(page);
 
         LinearLayout nav = row(
                 tab("🏠\nالرئيسية", () -> scroll.smoothScrollTo(0, 0)),
                 tab("📖\nالمصحف", () -> open(QuranActivity.class)),
                 tab("🌙\nالأذكار", () -> open(HisnActivity.class)));
+        nav.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         nav.setBackgroundColor(CARD);
+        nav.setPadding(dp(8), dp(5), dp(8), dp(5));
+        nav.setElevation(dp(8));
 
         LinearLayout root = column();
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         root.setFitsSystemWindows(true);
+        root.setBackgroundColor(IVORY);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(nav);
         setContentView(root);
@@ -137,6 +153,14 @@ public class HomeActivity extends Activity {
         return card;
     }
 
+    void sectionTitle(LinearLayout page, String value) {
+        TextView heading = text(value, 20, GREEN);
+        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        heading.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        heading.setPadding(dp(4), dp(12), dp(4), dp(4));
+        page.addView(heading);
+    }
+
     void hadithMenu() {
         String[] items = {"أحاديث مشروحة (تحتاج إنترنت)", "صحيح البخاري ومسلم بالسند"};
         new AlertDialog.Builder(this)
@@ -184,16 +208,22 @@ public class HomeActivity extends Activity {
     }
 
     TextView tab(String label, Runnable action) {
-        TextView t = text(label, 14, GREEN);
+        TextView t = text(label, 13, GREEN);
+        t.setMinHeight(dp(58));
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(shape(CARD, CARD, 14));
         t.setOnClickListener(v -> action.run());
         return t;
     }
 
     TextView tile(String label, Runnable action) {
-        TextView t = tab(label, action);
-        t.setTextSize(18);
-        t.setPadding(dp(6), dp(18), dp(6), dp(18));
-        t.setBackground(shape(CARD, GOLD, 16));
+        TextView t = text(label, 17, GREEN);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setMinHeight(dp(94));
+        t.setPadding(dp(8), dp(14), dp(8), dp(14));
+        t.setBackground(shape(CARD, GOLD, 18));
+        t.setElevation(dp(1));
+        t.setOnClickListener(v -> action.run());
         return t;
     }
 
