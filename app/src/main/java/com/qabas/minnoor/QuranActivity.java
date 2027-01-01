@@ -3,6 +3,7 @@ package com.qabas.minnoor;
 
 import android.app.*;
 import android.content.*;
+import android.net.Uri;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
