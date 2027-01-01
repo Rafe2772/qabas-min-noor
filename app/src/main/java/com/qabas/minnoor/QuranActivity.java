@@ -690,7 +690,7 @@ public class QuranActivity extends Activity {
                     if (glyph.isEmpty()) continue;
 
                     boolean marker = "marker".equals(word.optString("kind"));
-                    int wordColor = ink;
+                    int wordColor = marker ? gold : ink;
                     TextView token = new TextView(this);
                     token.setText(glyph);
                     token.setTypeface(pageTypeface);
@@ -851,7 +851,7 @@ public class QuranActivity extends Activity {
     }
 
     int tajweedColorForWord(int surah, int ayah, int wordNumber, boolean marker) {
-        if (marker) return Color.BLACK;
+        if (marker) return gold;
         JSONArray annotations = tajweedMap.get(surah + ":" + ayah);
         if (annotations == null) return ink;
         try {
