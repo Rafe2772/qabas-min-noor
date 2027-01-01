@@ -14,3 +14,16 @@ android {
         versionName '0.1'
     }
 }
+
+// تنزيل أذكار حصن المسلم والتأكد من سلامة الملف
+def hisn = file('src/main/assets/hisn.json')
+if (!hisn.exists()) {
+    def bytes = new URL('https://raw.githubusercontent.com/rn0x/Adhkar-json/93dc3fc489e4291da8816265920b3cb7e2c3b569/adhkar.json').bytes
+    def sha = java.security.MessageDigest.getInstance('SHA-256')
+            .digest(bytes).encodeHex().toString()
+    if (sha != 'ee0df147cc9fdcbc8bed542703ba2d43f70329baa4d8ee7a99adf7929112a65f') {
+        throw new GradleException('hisn.json: ' + sha)
+    }
+    hisn.parentFile.mkdirs()
+    hisn.bytes = bytes
+}
