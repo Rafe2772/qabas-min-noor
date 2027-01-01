@@ -60,6 +60,8 @@ public class HomeActivity extends Activity {
         add(page, row(
                 tile("🌿\nآية اليوم", () -> open(TodayVerseActivity.class)),
                 tile("📖\nالقرآن الكريم", () -> open(QuranActivity.class))));
+        add(page, tile("📚\nختمة القرآن الكريم", () -> startActivity(
+                new Intent(this, QuranActivity.class).putExtra("open_khatma", true))));
         add(page, row(
                 tile("📜\nالأحاديث النبوية", this::hadithMenu),
                 tile("✨\nالأحاديث القدسية", () -> startActivity(
