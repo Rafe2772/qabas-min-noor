@@ -20,8 +20,18 @@ import org.json.*;
 
 public class QuranActivity extends Activity {
 
-    static final String AUDIO =
-            "https://everyayah.com/data/Minshawy_Murattal_128kbps/";
+    static final String AUDIO_BASE = "https://everyayah.com/data/";
+    static final String[] RECITER_NAMES = {
+            "المنشاوي", "الطبلاوي", "السديس", "الشريم", "ماهر المعيقلي", "مشاري العفاسي"
+    };
+    static final String[] RECITER_FOLDERS = {
+            "Minshawy_Murattal_128kbps",
+            "Mohammad_al_Tablaway_128kbps",
+            "Abdurrahmaan_As-Sudais_192kbps",
+            "Saood_bin_Ibraaheem_Ash-Shuraym_128kbps",
+            "MaherAlMuaiqly128kbps",
+            "Alafasy_128kbps"
+    };
 
     int ink, gold, back, paper;
     int page, current = 1, lastTarget, playing = 0;
@@ -260,7 +270,8 @@ public class QuranActivity extends Activity {
         turn(pageOf(id), id);
 
         int s = suraOf(id);
-        String url = AUDIO + String.format(Locale.US, "%03d%03d.mp3",
+        String url = AUDIO_BASE + reciterFolder() + "/" 
+                + String.format(Locale.US, "%03d%03d.mp3",
                 s, id - firstId(s) + 1);
 
         try {
@@ -282,6 +293,38 @@ public class QuranActivity extends Activity {
             toast("تعذر تشغيل التلاوة");
             stop();
         }
+    }
+
+    int reciterIndex() {
+        int selected = MainActivity.prefs(this).getInt("reciterIndex", 0);
+        return Math.max(0, Math.min(RECITER_NAMES.length - 1, selected));
+    }
+
+    String reciterFolder() {
+        return RECITER_FOLDERS[reciterIndex()];
+    }
+
+    TextView reciterButton() {
+        TextView control = new TextView(this);
+        control.setText("القارئ الحالي: " + RECITER_NAMES[reciterIndex()] + "  ▼");
+        control.setTextSize(15);
+        control.setTextColor(ink);
+        control.setGravity(Gravity.CENTER);
+        control.setPadding(dp(10), dp(7), dp(10), dp(7));
+        control.setBackground(frame(Color.rgb(245, 250, 244), 1, 7));
+        control.setOnClickListener(v -> {
+            new AlertDialog.Builder(this)
+                    .setTitle("اختر القارئ")
+                    .setSingleChoiceItems(RECITER_NAMES, reciterIndex(), (dialog, which) -> {
+                        MainActivity.prefs(this).edit().putInt("reciterIndex", which).apply();
+                        if (playing > 0) stop();
+                        dialog.dismiss();
+                        turn(page, 0);
+                    })
+                    .setNegativeButton("إلغاء", null)
+                    .show();
+        });
+        return control;
     }
 
     void release() {
@@ -706,6 +749,7 @@ public class QuranActivity extends Activity {
                 button("أ +", () -> resize(2)),
                 button("السورة التالية", () -> { if (current < 114) openSura(current + 1); })
         ));
+        root.addView(reciterButton(), new LinearLayout.LayoutParams(-1, -2));
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(bar(
                 button("السابقة", () -> turn(page - 1, 0)),
