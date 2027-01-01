@@ -602,6 +602,8 @@ public class QuranActivity extends Activity {
         Paint measurePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         measurePaint.setTypeface(pageTypeface);
         measurePaint.setStyle(Paint.Style.FILL);
+        Rect glyphBounds = new Rect();
+        float maxGlyphHeight = 0f;
 
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
@@ -635,7 +637,7 @@ public class QuranActivity extends Activity {
                         Math.max(20, size - 2), Color.BLACK);
                 heading.setTypeface(font);
                 heading.setGravity(Gravity.CENTER);
-                heading.setIncludeFontPadding(false);
+                heading.setIncludeFontPadding(true);
                 heading.setPadding(dp(4), 0, dp(4), 0);
                 heading.setBackground(frame(Color.rgb(245, 250, 244), 1, 4));
                 sheet.addView(heading,
@@ -646,10 +648,9 @@ public class QuranActivity extends Activity {
             if ("basmallah".equals(type)) {
                 TextView b = text("﷽", size + 1, Color.BLACK);
                 b.setTypeface(basmallahTypeface);
-                b.getPaint().setFakeBoldText(true);
                 b.getPaint().setStyle(Paint.Style.FILL);
                 b.setGravity(Gravity.CENTER);
-                b.setIncludeFontPadding(false);
+                b.setIncludeFontPadding(true);
                 b.setPadding(0, 0, 0, 0);
                 sheet.addView(b,
                         new LinearLayout.LayoutParams(-1, dp(lineHeight)));
@@ -668,6 +669,8 @@ public class QuranActivity extends Activity {
             float measuredLineWidth = 0f;
             if (words != null) {
                 measurePaint.setTextSize(size * density);
+                Paint.FontMetrics fontMetrics = measurePaint.getFontMetrics();
+                maxGlyphHeight = Math.max(0f, fontMetrics.bottom - fontMetrics.top);
                 for (int w = 0; w < words.length(); w++) {
                     JSONObject word = words.optJSONObject(w);
                     if (word == null) continue;
@@ -675,14 +678,19 @@ public class QuranActivity extends Activity {
                     if (!glyph.isEmpty()) {
                         boolean marker = "marker".equals(word.optString("kind"));
                         measuredLineWidth += measurePaint.measureText(glyph) + dp(marker ? 4 : 2);
+                        // قياس حدود الرسم الفعلية لكل كلمة، بما فيها الحركات والمدود.
+                        measurePaint.getTextBounds(glyph, 0, glyph.length(), glyphBounds);
+                        maxGlyphHeight = Math.max(maxGlyphHeight, glyphBounds.height());
                     }
                 }
             }
             float widthScale = measuredLineWidth > 0
                     ? Math.min(1f, availableLineWidth / measuredLineWidth) : 1f;
-            float heightScale = Math.min(1f,
-                    (lineHeight * density - dp(4)) / (size * density * 1.45f));
-            float lineScale = Math.max(0.35f, Math.min(widthScale, heightScale));
+            // اترك هامش أمان رأسيًا حتى لا تُقصّ العلامات أعلى الحروف أو أسفلها.
+            float heightScale = maxGlyphHeight > 0
+                    ? Math.min(1f, Math.max(1f, lineHeight * density - dp(6)) / maxGlyphHeight)
+                    : 1f;
+            float lineScale = Math.max(0.1f, Math.min(widthScale, heightScale));
 
             if (words != null) {
                 for (int w = 0; w < words.length(); w++) {
