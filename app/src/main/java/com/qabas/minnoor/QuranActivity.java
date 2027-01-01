@@ -48,10 +48,11 @@ public class QuranActivity extends Activity {
             back = Color.rgb(16, 19, 24);
             paper = Color.rgb(26, 30, 36);
         } else {
-            ink = Color.rgb(45, 34, 20);
-            gold = Color.rgb(140, 105, 45);
-            back = Color.rgb(228, 214, 182);
-            paper = Color.rgb(243, 232, 205);
+            // الثيم الافتراضي: أبيض وأخضر بطابع مصحف التجويد
+            ink = Color.rgb(28, 68, 45);
+            gold = Color.rgb(42, 125, 75);
+            back = Color.WHITE;
+            paper = Color.WHITE;
         }
         getWindow().getDecorView().setBackgroundColor(back);
         int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
@@ -583,13 +584,14 @@ public class QuranActivity extends Activity {
                 TextView heading = text("سُورَةُ " + info(s).optString("name"), size, Color.rgb(30, 105, 65));
                 heading.setTypeface(font);
                 heading.setBackground(frame(Color.rgb(239, 248, 239), 1, 5));
-                sheet.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+                heading.setGravity(Gravity.CENTER);
+                sheet.addView(heading, new LinearLayout.LayoutParams(-1, 0, 1));
                 continue;
             }
             if ("basmallah".equals(type)) {
                 TextView b = text("﷽", size + 2, Color.rgb(30, 105, 65));
                 b.setTypeface(basmallahTypeface);
-                sheet.addView(b, new LinearLayout.LayoutParams(-1, -2));
+                sheet.addView(b, new LinearLayout.LayoutParams(-1, 0, 1));
                 continue;
             }
 
@@ -642,12 +644,13 @@ public class QuranActivity extends Activity {
                 }
             }
             if (centered) row.setGravity(Gravity.CENTER);
-            sheet.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            sheet.addView(row, new LinearLayout.LayoutParams(-1, 0, 1));
         }
 
         ScrollView scroll = new ScrollView(this);
         scroll.setPadding(dp(5), dp(4), dp(5), dp(4));
-        scroll.addView(sheet);
+        scroll.setFillViewport(true);
+        scroll.addView(sheet, new ScrollView.LayoutParams(-1, -1));
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
