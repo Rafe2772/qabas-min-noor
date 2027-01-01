@@ -335,6 +335,8 @@ public class QuranActivity extends Activity {
                 new LinearLayout.LayoutParams(0, dp(48), 1));
         shortcuts.addView(head("خطة الختمة", this::khatma),
                 new LinearLayout.LayoutParams(0, dp(48), 1));
+        shortcuts.addView(head("إحصائياتي", this::showReadingStats),
+                new LinearLayout.LayoutParams(0, dp(48), 1));
         pageBox.addView(shortcuts);
 
         ListView list = new ListView(this);
@@ -540,6 +542,7 @@ public class QuranActivity extends Activity {
 
         page = p;
         lastTarget = target;
+        recordReadPage(p);
 
         MainActivity.prefs(this).edit().putInt("lastPage", p).apply();
 
@@ -548,6 +551,86 @@ public class QuranActivity extends Activity {
         } catch (Exception e) {
             show(text("تعذر فتح الصفحة: " + e.getMessage(), 18, ink));
         }
+    }
+
+
+    // ===== إحصائيات القراءة =====
+
+    String readingDayKey(Calendar day) {
+        return new java.text.SimpleDateFormat("yyyyMMdd", Locale.US)
+                .format(day.getTime());
+    }
+
+    void recordReadPage(int pageNumber) {
+        SharedPreferences prefs = MainActivity.prefs(this);
+        String pageValue = String.valueOf(pageNumber);
+        Set<String> allPages = new HashSet<>(
+                prefs.getStringSet("reading_pages_all", new HashSet<>()));
+        allPages.add(pageValue);
+
+        Calendar today = Calendar.getInstance();
+        String dayKey = readingDayKey(today);
+        String dailyKey = "reading_pages_" + dayKey;
+        Set<String> dailyPages = new HashSet<>(
+                prefs.getStringSet(dailyKey, new HashSet<>()));
+        dailyPages.add(pageValue);
+
+        prefs.edit()
+                .putStringSet("reading_pages_all", allPages)
+                .putStringSet(dailyKey, dailyPages)
+                .apply();
+    }
+
+    void showReadingStats() {
+        SharedPreferences prefs = MainActivity.prefs(this);
+        Set<String> allPages = new HashSet<>(
+                prefs.getStringSet("reading_pages_all", new HashSet<>()));
+
+        Calendar today = Calendar.getInstance();
+        String todayKey = readingDayKey(today);
+        Set<String> todayPages = new HashSet<>(
+                prefs.getStringSet("reading_pages_" + todayKey, new HashSet<>()));
+
+        int weekPages = 0;
+        Calendar day = (Calendar) today.clone();
+        for (int i = 0; i < 7; i++) {
+            Set<String> daily = prefs.getStringSet(
+                    "reading_pages_" + readingDayKey(day), new HashSet<>());
+            weekPages += daily == null ? 0 : daily.size();
+            day.add(Calendar.DAY_OF_YEAR, -1);
+        }
+
+        int completedJuz = 0;
+        int[] juzStarts = {
+                1, 22, 42, 62, 82, 102, 121, 142, 162, 182,
+                201, 222, 242, 262, 282, 302, 322, 342, 362, 382,
+                402, 422, 442, 462, 482, 502, 522, 542, 562, 582
+        };
+        for (int juz = 0; juz < juzStarts.length; juz++) {
+            int endPage = juz == juzStarts.length - 1
+                    ? 604 : juzStarts[juz + 1] - 1;
+            boolean complete = true;
+            for (int p = juzStarts[juz]; p <= endPage; p++) {
+                if (!allPages.contains(String.valueOf(p))) {
+                    complete = false;
+                    break;
+                }
+            }
+            if (complete) completedJuz++;
+        }
+
+        String message = "صفحات قرأتها اليوم: " + number(todayPages.size())
+                + "\nصفحات القراءة خلال آخر ٧ أيام: " + number(weekPages)
+                + "\nإجمالي الصفحات التي زرتها: " + number(allPages.size())
+                + " من ٦٠٤"
+                + "\nالأجزاء التي أتممت صفحاتها: " + number(completedJuz)
+                + " من ٣٠ جزءًا";
+
+        new AlertDialog.Builder(this)
+                .setTitle("إحصائيات القراءة")
+                .setMessage(message)
+                .setPositiveButton("حسنًا", null)
+                .show();
     }
 
     // ===== عارض مصحف المدينة المنورة: صفحة ثابتة من 15 سطرًا =====
