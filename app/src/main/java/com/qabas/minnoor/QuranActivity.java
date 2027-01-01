@@ -597,6 +597,18 @@ public class QuranActivity extends Activity {
 
             JSONArray words = line.optJSONArray("words");
             if (words == null || words.length() == 0) continue;
+            Paint fitPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            fitPaint.setTypeface(pageTypeface);
+            fitPaint.setTextSize(size);
+            float measuredLineWidth = 0;
+            for (int wi = 0; wi < words.length(); wi++) {
+                measuredLineWidth += fitPaint.measureText(words.optJSONObject(wi).optString("qpcV2"));
+            }
+            float availableLineWidth = getResources().getDisplayMetrics().widthPixels
+                    - dp(34);
+            float fitScale = measuredLineWidth > availableLineWidth
+                    ? availableLineWidth / measuredLineWidth : 1f;
+            float lineTextSize = Math.max(14f, size * fitScale);
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
@@ -618,7 +630,7 @@ public class QuranActivity extends Activity {
                 TextView token = new TextView(this);
                 token.setText(glyph);
                 token.setTypeface(pageTypeface);
-                token.setTextSize(size);
+                token.setTextSize(lineTextSize);
                 token.setGravity(Gravity.CENTER);
                 token.setIncludeFontPadding(false);
                 token.setTextColor(marker ? Color.rgb(35, 125, 70)
