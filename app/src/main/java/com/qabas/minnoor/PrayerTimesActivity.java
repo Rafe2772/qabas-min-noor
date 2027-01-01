@@ -265,7 +265,20 @@ public class PrayerTimesActivity extends Activity {
     String cleanTime(String value) {
         if (value == null || value.isEmpty()) return "--:--";
         int space = value.indexOf(' ');
-        return space > 0 ? value.substring(0, space) : value;
+        String time = space > 0 ? value.substring(0, space) : value;
+        try {
+            String[] parts = time.split(":");
+            int hour = Integer.parseInt(parts[0]);
+            int minute = Integer.parseInt(parts[1]);
+            if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return time;
+            String period = hour < 12 ? "ص" : "م";
+            int hour12 = hour % 12;
+            if (hour12 == 0) hour12 = 12;
+            return String.format(Locale.getDefault(), "%02d:%02d %s",
+                    hour12, minute, period);
+        } catch (Exception ignored) {
+            return time;
+        }
     }
 
     String today() {
