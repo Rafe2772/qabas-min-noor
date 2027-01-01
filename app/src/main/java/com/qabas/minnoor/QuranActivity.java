@@ -77,10 +77,15 @@ public class QuranActivity extends Activity {
         swipe = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
-                if (page == 0 || Math.abs(vx) < 800 || Math.abs(vx) < 2 * Math.abs(vy)) {
-                    return false;
+                if (page == 0) return false;
+                boolean vertical = MainActivity.prefs(QuranActivity.this).getBoolean("quran_vertical", false);
+                if (vertical) {
+                    if (Math.abs(vy) < 800 || Math.abs(vy) < Math.abs(vx) * 1.2f) return false;
+                    turn(vy > 0 ? page - 1 : page + 1, 0);
+                } else {
+                    if (Math.abs(vx) < 800 || Math.abs(vx) < 2 * Math.abs(vy)) return false;
+                    turn(vx > 0 ? page + 1 : page - 1, 0);
                 }
-                turn(vx > 0 ? page + 1 : page - 1, 0);
                 return true;
             }
         });
