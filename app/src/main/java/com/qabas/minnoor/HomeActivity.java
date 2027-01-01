@@ -25,7 +25,7 @@ public class HomeActivity extends Activity {
         page.addView(text("قَبَسٌ مِنْ نُور", 36, GREEN));
         page.addView(text("تطبيق القرآن والسنة والأذكار", 16, GOLD));
 
-        TextView credit = text("أعداد وتقديم\nأستاذ محمد رافع عبدالله عبدالونيس عبدالونيس", 21, CARD);
+        TextView credit = text("أعداد وتقديم\nأستاذ محمد رافع عبدالله عبدالونيس", 21, CARD);
         credit.setTypeface(Typeface.DEFAULT_BOLD);
         credit.setPadding(dp(10), dp(12), dp(10), dp(12));
         credit.setBackground(shape(GREEN, GOLD, 22));
