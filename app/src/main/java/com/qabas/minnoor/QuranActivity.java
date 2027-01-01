@@ -563,6 +563,8 @@ public class QuranActivity extends Activity {
     void buildMadinahPage(JSONObject data, Typeface pageTypeface,
                           Typeface basmallahTypeface, int target) throws Exception {
         JSONArray lines = data.getJSONArray("lines");
+        int firstGlobal = firstGlobalId(lines);
+        if (firstGlobal > 0) current = suraOf(firstGlobal);
         int size = MainActivity.prefs(this).getInt("size2", 28);
         List<Integer> savedMarks = marks();
 
@@ -709,14 +711,14 @@ public class QuranActivity extends Activity {
     }
 
     int tajweedColorForWord(int surah, int ayah, int wordNumber, boolean marker) {
-        if (marker) return Color.rgb(35, 125, 70);
+        if (marker) return gold;
         JSONArray annotations = tajweedMap.get(surah + ":" + ayah);
-        if (annotations == null) return Color.rgb(35, 45, 35);
+        if (annotations == null) return ink;
         try {
             String verse = quran.getJSONArray(String.valueOf(surah))
                     .getJSONObject(ayah - 1).getString("text");
             String[] tokens = verse.trim().split("\\s+");
-            if (wordNumber < 1 || wordNumber > tokens.length) return Color.rgb(35, 45, 35);
+            if (wordNumber < 1 || wordNumber > tokens.length) return ink;
             int start = 0;
             for (int i = 0; i < wordNumber - 1; i++) start += tokens[i].length() + 1;
             int end = start + tokens[wordNumber - 1].length();
@@ -728,7 +730,7 @@ public class QuranActivity extends Activity {
                 if (aStart < end && aEnd > start) return ruleColor(a.optString("rule", ""));
             }
         } catch (Exception ignored) { }
-        return Color.rgb(35, 45, 35);
+        return ink;
     }
 
     void showLegacyPage(int target) throws Exception {
