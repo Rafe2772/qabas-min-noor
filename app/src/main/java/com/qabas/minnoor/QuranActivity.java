@@ -678,11 +678,10 @@ public class QuranActivity extends Activity {
             }
 
             if ("basmallah".equals(type)) {
-                TextView b = text("﷽", size + 1, ink);
+                TextView b = text("﷽", size + 1, Color.BLACK);
                 b.setTypeface(basmallahTypeface);
                 b.getPaint().setFakeBoldText(true);
-                b.getPaint().setStyle(Paint.Style.FILL_AND_STROKE);
-                b.getPaint().setStrokeWidth(0.7f);
+                b.getPaint().setStyle(Paint.Style.FILL);
                 b.setGravity(Gravity.CENTER);
                 b.setIncludeFontPadding(false);
                 b.setPadding(0, 0, 0, 0);
@@ -732,14 +731,12 @@ public class QuranActivity extends Activity {
                     if (glyph.isEmpty()) continue;
 
                     boolean marker = "marker".equals(word.optString("kind"));
-                    int wordColor = marker ? gold
-                            : tajweedColorForWord(surah, ayah, wordNumber, false);
+                    int wordColor = marker ? gold : Color.BLACK;
                     TextView token = new TextView(this);
                     token.setText(glyph);
                     token.setTypeface(pageTypeface);
                     token.getPaint().setFakeBoldText(true);
-                    token.getPaint().setStyle(Paint.Style.FILL_AND_STROKE);
-                    token.getPaint().setStrokeWidth(0.7f);
+                    token.getPaint().setStyle(Paint.Style.FILL);
                     token.setTextSize(size * lineScale);
                     token.setTextColor(wordColor);
                     token.setGravity(Gravity.CENTER);
