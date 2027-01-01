@@ -560,6 +560,8 @@ public class QuranActivity extends Activity {
         }
     }
 
+    // عارض صفحة المصحف: كل سطر في TextView واحد حتى يحافظ خط QPC
+    // على تتابع الحروف والمسافات الطبيعية بدل توزيع الكلمات بعناصر منفصلة.
     void buildMadinahPage(JSONObject data, Typeface pageTypeface,
                           Typeface basmallahTypeface, int target) throws Exception {
         JSONArray lines = data.getJSONArray("lines");
@@ -568,103 +570,138 @@ public class QuranActivity extends Activity {
         int size = MainActivity.prefs(this).getInt("size2", 28);
         List<Integer> savedMarks = marks();
 
+        int screenHeight = getResources().getDisplayMetrics().heightPixels;
+        int lineHeight = Math.max(34, Math.min(52,
+                (screenHeight - dp(190)) / 15));
+
+        // إطار مزدوج أخضر بطابع صفحات المصحف الورقي.
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setPadding(dp(4), dp(4), dp(4), dp(4));
+        outer.setBackground(frame(Color.rgb(250, 253, 248), 3, 5));
+
         LinearLayout sheet = new LinearLayout(this);
         sheet.setOrientation(LinearLayout.VERTICAL);
-        sheet.setPadding(dp(10), dp(8), dp(10), dp(8));
-        sheet.setBackground(frame(paper, 2, 8));
+        sheet.setPadding(dp(7), dp(5), dp(7), dp(5));
+        sheet.setBackground(frame(Color.WHITE, 1, 3));
+        outer.addView(sheet, new LinearLayout.LayoutParams(-1, -1));
 
         for (int i = 0; i < lines.length(); i++) {
             JSONObject line = lines.getJSONObject(i);
             String type = line.optString("type", "blank");
+
             if ("blank".equals(type)) {
                 View blank = new View(this);
-                sheet.addView(blank, new LinearLayout.LayoutParams(-1, dp(Math.max(28, size + 8))));
+                sheet.addView(blank, new LinearLayout.LayoutParams(-1, dp(lineHeight)));
                 continue;
             }
+
             if ("surah_name".equals(type)) {
-                int s = line.optJSONObject("decor").optInt("surah");
-                TextView heading = text("سُورَةُ " + info(s).optString("name"), size, ink);
+                JSONObject decor = line.optJSONObject("decor");
+                int s = decor == null ? 1 : decor.optInt("surah", 1);
+                TextView heading = text("سُورَةُ " + info(s).optString("name"),
+                        Math.max(20, size - 2), ink);
                 heading.setTypeface(font);
-                heading.setBackground(frame(paper, 1, 5));
                 heading.setGravity(Gravity.CENTER);
-                sheet.addView(heading, new LinearLayout.LayoutParams(-1, dp(Math.max(30, size + 10))));
+                heading.setIncludeFontPadding(false);
+                heading.setPadding(dp(4), 0, dp(4), 0);
+                heading.setBackground(frame(Color.rgb(245, 250, 244), 1, 4));
+                sheet.addView(heading, new LinearLayout.LayoutParams(-1, dp(lineHeight)));
                 continue;
             }
+
             if ("basmallah".equals(type)) {
-                TextView b = text("﷽", size + 2, ink);
+                TextView b = text("﷽", size + 1, ink);
                 b.setTypeface(basmallahTypeface);
-                sheet.addView(b, new LinearLayout.LayoutParams(-1, dp(Math.max(30, size + 10))));
+                b.setGravity(Gravity.CENTER);
+                b.setIncludeFontPadding(false);
+                b.setPadding(0, 0, 0, 0);
+                sheet.addView(b, new LinearLayout.LayoutParams(-1, dp(lineHeight)));
                 continue;
             }
 
             JSONArray words = line.optJSONArray("words");
-            if (words == null || words.length() == 0) continue;
-            Paint fitPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            fitPaint.setTypeface(pageTypeface);
-            fitPaint.setTextSize(size);
-            float measuredLineWidth = 0;
-            for (int wi = 0; wi < words.length(); wi++) {
-                measuredLineWidth += fitPaint.measureText(words.optJSONObject(wi).optString("qpcV2"));
+            if (words == null || words.length() == 0) {
+                View blank = new View(this);
+                sheet.addView(blank, new LinearLayout.LayoutParams(-1, dp(lineHeight)));
+                continue;
             }
-            float availableLineWidth = getResources().getDisplayMetrics().widthPixels
-                    - dp(34);
-            float fitScale = measuredLineWidth > availableLineWidth
-                    ? availableLineWidth / measuredLineWidth : 1f;
-            float lineTextSize = Math.max(14f, size * fitScale);
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-            boolean centered = line.optBoolean("centered", false);
 
-            ArrayList<View> wordViews = new ArrayList<>();
+            SpannableStringBuilder textLine = new SpannableStringBuilder();
             for (int w = 0; w < words.length(); w++) {
                 JSONObject word = words.getJSONObject(w);
-                String location = word.optString("location");
-                String[] parts = location.split(":");
+                String[] parts = word.optString("location").split(":");
                 if (parts.length != 3) continue;
+
                 int surah = Integer.parseInt(parts[0]);
                 int ayah = Integer.parseInt(parts[1]);
+                int wordNumber = Integer.parseInt(parts[2]);
                 int globalId = firstId(surah) + ayah - 1;
                 String glyph = word.optString("qpcV2");
+                if (glyph.isEmpty()) continue;
+
+                int from = textLine.length();
+                textLine.append(glyph);
+                int to = textLine.length();
                 boolean marker = "marker".equals(word.optString("kind"));
+                int wordColor = marker ? gold
+                        : tajweedColorForWord(surah, ayah, wordNumber, false);
 
-                TextView token = new TextView(this);
-                token.setText(glyph);
-                token.setTypeface(pageTypeface);
-                token.setTextSize(lineTextSize);
-                token.setGravity(Gravity.CENTER);
-                token.setIncludeFontPadding(false);
-                token.setTextColor(marker ? gold
-                        : tajweedColorForWord(surah, ayah, Integer.parseInt(parts[2]), marker));
-                token.setPadding(dp(marker ? 2 : 0), dp(1), dp(marker ? 2 : 0), dp(1));
-                token.setOnClickListener(v -> choose(globalId));
-
+                textLine.setSpan(new ForegroundColorSpan(wordColor),
+                        from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 if (globalId == playing || savedMarks.contains(globalId)) {
                     int highlight = globalId == playing
                             ? Color.argb(90, 90, 160, 110)
                             : Color.argb(65, 191, 155, 84);
-                    token.setBackgroundColor(highlight);
+                    textLine.setSpan(new BackgroundColorSpan(highlight),
+                            from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
-                wordViews.add(token);
+                textLine.setSpan(new ClickableSpan() {
+                    @Override public void onClick(View view) {
+                        choose(globalId);
+                    }
+                    @Override public void updateDrawState(TextPaint paint) {
+                        paint.setUnderlineText(false);
+                        paint.setColor(wordColor);
+                    }
+                }, from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+
+                if (w < words.length() - 1) textLine.append(" ");
             }
 
-            for (int w = 0; w < wordViews.size(); w++) {
-                row.addView(wordViews.get(w), new LinearLayout.LayoutParams(
-                        -2, -2));
-                if (!centered && w < wordViews.size() - 1) {
-                    View gap = new View(this);
-                    row.addView(gap, new LinearLayout.LayoutParams(0, 1, 1));
-                }
+            TextView row = new TextView(this);
+            row.setText(textLine);
+            row.setTypeface(pageTypeface);
+            row.setTextSize(size);
+            row.setTextColor(ink);
+            row.setTextDirection(View.TEXT_DIRECTION_RTL);
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            row.setGravity(line.optBoolean("centered", false)
+                    ? Gravity.CENTER : Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+            row.setIncludeFontPadding(false);
+            row.setSingleLine(true);
+            row.setPadding(dp(1), 0, dp(1), 0);
+            row.setMovementMethod(LinkMovementMethod.getInstance());
+            row.setHighlightColor(Color.TRANSPARENT);
+
+            // تصغير أفقي بسيط عند الضرورة فقط، مع إبقاء النص كسطر واحد متصل.
+            TextPaint measure = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+            measure.setTypeface(pageTypeface);
+            measure.setTextSize(size);
+            float measured = measure.measureText(textLine, 0, textLine.length());
+            float available = getResources().getDisplayMetrics().widthPixels - dp(58);
+            if (measured > available && measured > 0) {
+                row.setTextScaleX(Math.max(0.78f, available / measured));
             }
-            if (centered) row.setGravity(Gravity.CENTER);
-            sheet.addView(row, new LinearLayout.LayoutParams(-1, dp(Math.max(30, size + 10))));
+
+            sheet.addView(row, new LinearLayout.LayoutParams(-1, dp(lineHeight)));
         }
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setPadding(dp(5), dp(4), dp(5), dp(4));
         scroll.setFillViewport(true);
-        scroll.addView(sheet, new ScrollView.LayoutParams(-1, -1));
+        scroll.setClipToPadding(false);
+        scroll.setPadding(dp(4), dp(4), dp(4), dp(4));
+        scroll.addView(outer, new ScrollView.LayoutParams(-1, -1));
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -681,15 +718,15 @@ public class QuranActivity extends Activity {
                 button(playing > 0 ? "■ إيقاف" : "▶ المنشاوي", () -> {
                     if (playing > 0) { stop(); turn(page, 0); }
                     else {
-                        JSONArray firstLine = data.optJSONArray("lines");
-                        int firstIdOnPage = firstGlobalId(firstLine);
+                        int firstIdOnPage = firstGlobalId(data.optJSONArray("lines"));
                         if (firstIdOnPage > 0) play(firstIdOnPage);
                     }
                 }),
                 button(number(page), () -> { }),
                 button("التالية", () -> turn(page + 1, 0))
         ));
-        root.addView(text("مصحف المدينة المنورة • رواية حفص", 11, Color.rgb(35, 125, 70)));
+        root.addView(text("مصحف المدينة المنورة • رواية حفص", 11,
+                Color.rgb(35, 125, 70)));
         show(root);
     }
 
