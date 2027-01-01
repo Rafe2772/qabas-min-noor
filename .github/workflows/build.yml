@@ -1,97 +1,186 @@
+
 name: build
+
 on:
   push:
   workflow_dispatch:
+
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+
       - name: data
         run: |
           set -euo pipefail
           A=app/src/main/assets
           mkdir -p $A/tafsir
+
           Q=https://raw.githubusercontent.com/risan/quran-json/a96a0ff23b014d93cd4f0c2a2f95a72d9ab45fae/data/tanzil
           T=https://raw.githubusercontent.com/spa5k/tafsir_api/3dc9adbd08e899343a55ae1883fb32dc6fa2e480/tafsir/ar-tafsir-ibn-kathir
           F=https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/amiriquran
-          get() { curl -fsSL --retry 3 "$1" -o "$2"; }
+
+          get() {
+            curl -fsSL --retry 3 "$1" -o "$2"
+          }
+
           get $Q/uthmani.json $A/quran.json
           get $Q/chapters.json $A/chapters.json
           get $F/AmiriQuran-Regular.ttf $A/quran.ttf
-          for i in $(seq 1 114); do get $T/$i.json $A/tafsir/$i.json; done
+
+          # تنزيل ملف أحكام التجويد
+          get https://raw.githubusercontent.com/cpfair/quran-tajweed/496f71cd191da00fa2a37ded79dbbddb033bb0ad/output/tajweed.hafs.uthmani-pause-sajdah.json $A/tajweed.json
+
+          # التحقق من سلامة ملف التجويد
+          echo "151d616ad37a4cc21a80f20d5e1104c5b408375107ddd4d71247dea4c05ebf67  $A/tajweed.json" | sha256sum -c
+
+          for i in $(seq 1 114); do
+            get $T/$i.json $A/tafsir/$i.json
+          done
+
           echo "adaebb377c60eba1bab6ef652959c7a0b4ccb4d0ca42145945c14ecdbeb4b761  $A/quran.json" | sha256sum -c
+
           python3 - <<'PY'
           import json
           a = 'app/src/main/assets/'
           load = lambda p: json.load(open(a + p, encoding='utf-8'))
+
           q = load('quran.json')
           c = load('chapters.json')['chapters']
+
           assert len(q) == 114 and len(c) == 114
+
           for s in c:
               n = str(s['id'])
               nums = list(range(1, s['total_verses'] + 1))
               assert [v['verse'] for v in q[n]] == nums, 'quran ' + n
+
               t = load('tafsir/' + n + '.json')
               assert sorted(x['ayah'] for x in t) == nums, 'tafsir ' + n
               assert all(x['text'].strip() for x in t), 'empty ' + n
+
           assert sum(len(v) for v in q.values()) == 6236
-          print('OK')
+
+          tajweed = load('tajweed.json')
+          print('Quran OK')
+          print('Tajweed type:', type(tajweed).__name__)
+          print('Tajweed items:', len(tajweed))
+          print('Tajweed file OK')
           PY
+
+      # حفظ ملف التجويد داخل مستودع GitHub
+      - name: save tajweed file
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add app/src/main/assets/tajweed.json
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Add tajweed.json [skip ci]"
+            git push origin HEAD:${GITHUB_REF_NAME}
+          else
+            echo "Tajweed file already exists and is unchanged"
+          fi
+
       - name: pages
         run: |
           set -euo pipefail
           npm pack quran-meta@6.1.1
           tar xzf quran-meta-6.1.1.tgz
           node -e "import('./package/dist/hafs.js').then(m => { const p = m.PageList; if (p.length !== 606 || p[1] !== 1 || p[605] !== 6237) throw new Error('pages'); require('fs').writeFileSync('app/src/main/assets/pages.json', JSON.stringify(p)) })"
+
       - name: qudsi
         run: |
           python3 - <<'PY'
           import json, urllib.request
+
           base = 'https://raw.githubusercontent.com/fawazahmed0/hadith-api/df57907be35291c91ad6a6691180e22ca9920784/editions/ara-'
+
           want = [
               ('bukhari', 'صحيح البخاري', [846, 1363, 1904, 2227, 3193, 3244, 3350, 4826, 4850, 5352, 5653, 6424, 6481, 6502, 6549, 7405, 7501, 7504, 7404, 1145, 5953, 4812, 3348, 555, 3209, 2077, 22]),
-              ('muslim', 'صحيح مسلم', [232, 335, 463, 878, 6556, 6830, 6986, 7475, 6572, 6680, 6839, 6548, 6544, 499, 6681])]
+              ('muslim', 'صحيح مسلم', [232, 335, 463, 878, 6556, 6830, 6986, 7475, 6572, 6680, 6839, 6548, 6544, 499, 6681])
+          ]
+
           out = []
+
           for name, book, numbers in want:
               data = json.load(urllib.request.urlopen(base + name + '.json'))['hadiths']
               index = {h['hadithnumber']: h for h in data}
+
               for n in numbers:
                   h = index[n]
                   ar = h.get('arabicnumber')
                   no = str(int(float(ar))) if name == 'muslim' and ar else str(n)
-                  out.append(dict(id=len(out) + 1, title='الحديث القدسي %d' % (len(out) + 1),
-                                  text=h['text'], narrator='', source=book, number=no, grade='صحيح'))
+
+                  out.append(dict(
+                      id=len(out) + 1,
+                      title='الحديث القدسي %d' % (len(out) + 1),
+                      text=h['text'],
+                      narrator='',
+                      source=book,
+                      number=no,
+                      grade='صحيح'
+                  ))
+
           assert len(out) == 42
-          json.dump(out, open('app/src/main/assets/qudsi.json', 'w', encoding='utf-8'), ensure_ascii=False)
+
+          json.dump(
+              out,
+              open('app/src/main/assets/qudsi.json', 'w', encoding='utf-8'),
+              ensure_ascii=False
+          )
+
           print('qudsi', len(out))
           PY
+
       - name: sahihain
         run: |
           python3 - <<'PY'
           import json, urllib.request
+
           base = 'https://raw.githubusercontent.com/fawazahmed0/hadith-api/df57907be35291c91ad6a6691180e22ca9920784/editions/ara-'
+
           for name in ['bukhari', 'muslim']:
               data = json.load(urllib.request.urlopen(base + name + '.json'))['hadiths']
               out = []
+
               for h in data:
                   text = h['text'].strip()
                   if not text:
                       continue
+
                   no = h.get('arabicnumber') if name == 'muslim' else h['hadithnumber']
                   out.append([str(int(float(no or h['hadithnumber']))), text])
+
               assert len(out) > 7000, name
-              json.dump(out, open('app/src/main/assets/sahih_%s.json' % name, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+
+              json.dump(
+                  out,
+                  open('app/src/main/assets/sahih_%s.json' % name, 'w', encoding='utf-8'),
+                  ensure_ascii=False,
+                  separators=(',', ':')
+              )
+
               print(name, len(out))
           PY
+
       - run: gradle assembleDebug
+
       - uses: actions/upload-artifact@v4
         with:
           name: qabas-apk
