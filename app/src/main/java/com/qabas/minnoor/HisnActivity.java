@@ -46,7 +46,13 @@ public class HisnActivity extends Activity {
             int n;
             while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
             data = new JSONArray(out.toString("UTF-8"));
-            showHome();
+            int requestedSection = getIntent().getIntExtra("hisn_section", -1);
+            JSONObject requested = findSection(requestedSection);
+            if (requested != null) {
+                showSection(requestedSection, requested.optString("category", "أذكار"), 0);
+            } else {
+                showHome();
+            }
         } catch (Exception e) {
             Toast.makeText(this, "تعذر فتح الأذكار", Toast.LENGTH_LONG).show();
             finish();
