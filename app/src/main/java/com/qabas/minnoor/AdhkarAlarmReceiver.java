@@ -16,13 +16,14 @@ public class AdhkarAlarmReceiver extends BroadcastReceiver {
 
     static final String MORNING = "morning";
     static final String EVENING = "evening";
+    static final String SLEEP = "sleep";
     static final String CHANNEL = "daily_adhkar";
 
     static PendingIntent pending(Context context, String key) {
         Intent intent = new Intent(context, AdhkarAlarmReceiver.class)
                 .setAction("ADHKAR_" + key.toUpperCase());
         return PendingIntent.getBroadcast(context,
-                key.equals(MORNING) ? 701 : 702, intent,
+                key.equals(MORNING) ? 701 : key.equals(EVENING) ? 702 : 703, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
@@ -48,7 +49,7 @@ public class AdhkarAlarmReceiver extends BroadcastReceiver {
     static void restore(Context context, String key) {
         android.content.SharedPreferences p = MainActivity.prefs(context);
         if (!p.getBoolean(key + "_on", false)) return;
-        int defaultHour = key.equals(MORNING) ? 7 : 17;
+        int defaultHour = key.equals(MORNING) ? 7 : key.equals(EVENING) ? 17 : 22;
         schedule(context, key, p.getInt(key + "_hour", defaultHour),
                 p.getInt(key + "_minute", 0));
     }
@@ -60,6 +61,7 @@ public class AdhkarAlarmReceiver extends BroadcastReceiver {
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
             restore(context, MORNING);
             restore(context, EVENING);
+            restore(context, SLEEP);
             return;
         }
 
@@ -83,10 +85,12 @@ public class AdhkarAlarmReceiver extends BroadcastReceiver {
                 key.equals(MORNING) ? 711 : 712, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        String title = key.equals(MORNING) ? "حان وقت أذكار الصباح" : "حان وقت أذكار المساء";
+        String title = key.equals(MORNING) ? "حان وقت أذكار الصباح"
+                : key.equals(EVENING) ? "حان وقت أذكار المساء" : "حان وقت أذكار النوم";
         String body = key.equals(MORNING)
                 ? "ابدأ يومك بذكر الله. اضغط لفتح حصن المسلم."
-                : "اختم يومك بذكر الله. اضغط لفتح حصن المسلم.";
+                : key.equals(EVENING) ? "اختم يومك بذكر الله. اضغط لفتح حصن المسلم."
+                : "اذكر الله قبل نومك. اضغط لفتح حصن المسلم.";
 
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(context, CHANNEL)
@@ -99,6 +103,6 @@ public class AdhkarAlarmReceiver extends BroadcastReceiver {
                 .setContentIntent(content)
                 .setAutoCancel(true)
                 .build();
-        manager.notify(key.equals(MORNING) ? 701 : 702, notification);
+        manager.notify(key.equals(MORNING) ? 701 : key.equals(EVENING) ? 702 : 703, notification);
     }
 }
