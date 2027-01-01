@@ -678,7 +678,7 @@ public class QuranActivity extends Activity {
             if ("basmallah".equals(type)) {
                 TextView b = text("﷽", size + 1, ink);
                 b.setTypeface(basmallahTypeface);
-                b.setFakeBoldText(true);
+                b.getPaint().setFakeBoldText(true);
                 b.setGravity(Gravity.CENTER);
                 b.setIncludeFontPadding(false);
                 b.setPadding(0, 0, 0, 0);
@@ -733,7 +733,7 @@ public class QuranActivity extends Activity {
                     TextView token = new TextView(this);
                     token.setText(glyph);
                     token.setTypeface(pageTypeface);
-                    token.setFakeBoldText(true);
+                    token.getPaint().setFakeBoldText(true);
                     token.setTextSize(size * lineScale);
                     token.setTextColor(wordColor);
                     token.setGravity(Gravity.CENTER);
