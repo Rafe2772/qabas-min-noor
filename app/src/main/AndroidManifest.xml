@@ -25,6 +25,7 @@
         <activity android:name=".HadithActivity" android:exported="false" />
         <activity android:name=".QuranActivity" android:exported="false" />
         <activity android:name=".SahihActivity" android:exported="false" />
+        <activity android:name=".HisnActivity" android:exported="false" />
 
         <receiver
             android:name=".MainActivity$Reminder"
