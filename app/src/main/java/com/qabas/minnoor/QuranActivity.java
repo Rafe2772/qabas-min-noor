@@ -739,7 +739,7 @@ public class QuranActivity extends Activity {
         JSONArray lines = data.getJSONArray("lines");
         int firstGlobal = firstGlobalId(lines);
         if (firstGlobal > 0) current = suraOf(firstGlobal);
-        int size = MainActivity.prefs(this).getInt("size2", 28) + 1;
+        int size = MainActivity.prefs(this).getInt("size2", 28) + 3;
         List<Integer> savedMarks = marks();
 
         int screenHeight = getResources().getDisplayMetrics().heightPixels;
