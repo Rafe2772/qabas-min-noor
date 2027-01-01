@@ -40,6 +40,7 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="ADHKAR_MORNING" />
                 <action android:name="ADHKAR_EVENING" />
+                <action android:name="ADHKAR_SLEEP" />
             </intent-filter>
         </receiver>
 
