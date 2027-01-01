@@ -51,6 +51,28 @@ jobs:
           npm pack quran-meta@6.1.1
           tar xzf quran-meta-6.1.1.tgz
           node -e "import('./package/dist/hafs.js').then(m => { const p = m.PageList; if (p.length !== 606 || p[1] !== 1 || p[605] !== 6237) throw new Error('pages'); require('fs').writeFileSync('app/src/main/assets/pages.json', JSON.stringify(p)) })"
+      - name: qudsi
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          base = 'https://raw.githubusercontent.com/fawazahmed0/hadith-api/df57907be35291c91ad6a6691180e22ca9920784/editions/ara-'
+          want = [
+              ('bukhari', 'صحيح البخاري', [846, 1363, 1904, 2227, 3193, 3244, 3350, 4826, 4850, 5352, 5653, 6424, 6481, 6502, 6549, 7405, 7501, 7504, 7404, 1145, 5953, 4812, 3348, 555, 3209, 2077, 22]),
+              ('muslim', 'صحيح مسلم', [232, 335, 463, 878, 6556, 6830, 6986, 7475, 6572, 6680, 6839, 6548, 6544, 499, 6681])]
+          out = []
+          for name, book, numbers in want:
+              data = json.load(urllib.request.urlopen(base + name + '.json'))['hadiths']
+              index = {h['hadithnumber']: h for h in data}
+              for n in numbers:
+                  h = index[n]
+                  ar = h.get('arabicnumber')
+                  no = str(int(float(ar))) if name == 'muslim' and ar else str(n)
+                  out.append(dict(id=len(out) + 1, title='الحديث القدسي %d' % (len(out) + 1),
+                                  text=h['text'], narrator='', source=book, number=no, grade='صحيح'))
+          assert len(out) == 42
+          json.dump(out, open('app/src/main/assets/qudsi.json', 'w', encoding='utf-8'), ensure_ascii=False)
+          print('qudsi', len(out))
+          PY
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
