@@ -16,27 +16,42 @@ import org.json.*;
 
 public class QuranActivity extends Activity {
 
-    static final int NAVY = Color.rgb(27, 42, 74);
-    static final int GOLD = Color.rgb(150, 115, 50);
-    static final int CREAM = Color.rgb(239, 230, 208);
-    static final int PAPER = Color.rgb(248, 240, 220);
-
-    int page, current = 1;
+    int ink, gold, back, paper;
+    int page, current = 1, lastTarget;
     Typeface font;
     JSONArray chapters, pages;
     JSONObject quran;
     GestureDetector swipe;
 
+    void theme() {
+        int t = MainActivity.prefs(this).getInt("theme", 0);
+        if (t == 1) { // أخضر هادئ
+            ink = Color.rgb(28, 48, 34);
+            gold = Color.rgb(120, 100, 45);
+            back = Color.rgb(208, 222, 203);
+            paper = Color.rgb(226, 236, 218);
+        } else if (t == 2) { // ليلي
+            ink = Color.rgb(222, 214, 196);
+            gold = Color.rgb(196, 166, 100);
+            back = Color.rgb(16, 19, 24);
+            paper = Color.rgb(26, 30, 36);
+        } else { // ورقي دافئ
+            ink = Color.rgb(45, 34, 20);
+            gold = Color.rgb(140, 105, 45);
+            back = Color.rgb(228, 214, 182);
+            paper = Color.rgb(243, 232, 205);
+        }
+        getWindow().getDecorView().setBackgroundColor(back);
+        int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        getWindow().getDecorView().setSystemUiVisibility(t == 2 ? 0 : light);
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         font = Typeface.createFromAsset(getAssets(), "quran.ttf");
-        getWindow().getDecorView().setBackgroundColor(CREAM);
-        if (Build.VERSION.SDK_INT >= 30) {
-            int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-            getWindow().getInsetsController().setSystemBarsAppearance(light, light);
-        }
+        theme();
         swipe = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
@@ -55,7 +70,7 @@ public class QuranActivity extends Activity {
             if (sura > 0) showTafsir(sura, getIntent().getIntExtra("aya", 1));
             else showList();
         } catch (Exception e) {
-            show(text("تعذر فتح الملف: " + e.getMessage(), 18, NAVY));
+            show(text("تعذر فتح الملف: " + e.getMessage(), 18, ink));
         }
     }
 
@@ -86,12 +101,12 @@ public class QuranActivity extends Activity {
                     + " (" + count(s) + ") • " + kind(s));
         }
         ListView list = new ListView(this);
-        list.addHeaderView(text("المصحف الشريف", 28, NAVY), null, false);
-        TextView resume = text("متابعة آخر صفحة", 20, GOLD);
+        list.addHeaderView(text("المصحف الشريف", 28, ink), null, false);
+        TextView resume = text("متابعة آخر صفحة", 20, gold);
         resume.setOnClickListener(v ->
                 turn(MainActivity.prefs(this).getInt("lastPage", 1), 0));
         list.addHeaderView(resume);
-        TextView mark = text("الذهاب إلى علامتي", 20, GOLD);
+        TextView mark = text("الذهاب إلى علامتي", 20, gold);
         mark.setOnClickListener(v -> {
             int id = MainActivity.prefs(this).getInt("mark", 0);
             if (id == 0) toast("اضغط على آية لحفظ علامة");
@@ -101,7 +116,7 @@ public class QuranActivity extends Activity {
         list.setAdapter(new ArrayAdapter<String>(this, 0, rows) {
             @Override
             public View getView(int position, View old, ViewGroup parent) {
-                TextView t = old instanceof TextView ? (TextView) old : text("", 19, NAVY);
+                TextView t = old instanceof TextView ? (TextView) old : text("", 19, ink);
                 t.setText(getItem(position));
                 return t;
             }
@@ -134,16 +149,17 @@ public class QuranActivity extends Activity {
     void turn(int p, int target) {
         if (p < 1 || p > 604) return;
         page = p;
+        lastTarget = target;
         MainActivity.prefs(this).edit().putInt("lastPage", p).apply();
         try {
             showPage(target);
         } catch (Exception e) {
-            show(text("تعذر فتح الصفحة: " + e.getMessage(), 18, NAVY));
+            show(text("تعذر فتح الصفحة: " + e.getMessage(), 18, ink));
         }
     }
 
     void showPage(int target) throws Exception {
-        int size = MainActivity.prefs(this).getInt("size", 26);
+        int size = MainActivity.prefs(this).getInt("size2", 28);
         int mark = MainActivity.prefs(this).getInt("mark", 0);
         int start = pages.getInt(page);
         int end = pages.getInt(page + 1);
@@ -175,7 +191,7 @@ public class QuranActivity extends Activity {
                     if (s != 1 && s != 9) {
                         int cut = -1;
                         for (int k = 0; k < 4; k++) cut = words.indexOf(' ', cut + 1);
-                        TextView basmala = text(words.substring(0, cut), size, NAVY);
+                        TextView basmala = text(words.substring(0, cut), size, ink);
                         basmala.setTypeface(font);
                         sheet.addView(basmala);
                         words = words.substring(cut + 1);
@@ -191,7 +207,7 @@ public class QuranActivity extends Activity {
                     }
                     @Override
                     public void updateDrawState(TextPaint paint) {
-                        paint.setColor(NAVY);
+                        paint.setColor(ink);
                     }
                 }, from, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 if (id == mark) {
@@ -199,7 +215,7 @@ public class QuranActivity extends Activity {
                             from, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
             }
-            TextView body = text("", size, NAVY);
+            TextView body = text("", size, ink);
             body.setTypeface(font);
             body.setText(out);
             body.setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD);
@@ -209,9 +225,9 @@ public class QuranActivity extends Activity {
         }
         if (current < firstShown || current > lastShown) current = firstShown;
 
-        sheet.setBackground(frame(PAPER, 3, 6));
+        sheet.setBackground(frame(paper, 2, 8));
         ScrollView scroll = new ScrollView(this);
-        scroll.setPadding(dp(8), dp(4), dp(8), dp(4));
+        scroll.setPadding(dp(6), dp(4), dp(6), dp(4));
         scroll.addView(sheet);
 
         LinearLayout root = new LinearLayout(this);
@@ -219,6 +235,7 @@ public class QuranActivity extends Activity {
         root.addView(bar(
                 button("السورة السابقة", () -> { if (current > 1) openSura(current - 1); }),
                 button("أ −", () -> resize(-2)),
+                button("الخلفية", this::nextTheme),
                 button("أ +", () -> resize(2)),
                 button("السورة التالية", () -> { if (current < 114) openSura(current + 1); })));
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -232,16 +249,23 @@ public class QuranActivity extends Activity {
         if (view != null) scroll.post(() -> scroll.scrollTo(0, view.getTop()));
     }
 
+    void nextTheme() {
+        int t = MainActivity.prefs(this).getInt("theme", 0);
+        MainActivity.prefs(this).edit().putInt("theme", (t + 1) % 3).apply();
+        theme();
+        turn(page, lastTarget);
+    }
+
     View header(int s) {
         boolean meccan = "مكية".equals(kind(s));
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(frame(CREAM, 2, 14));
-        TextView name = text("سورة " + info(s).optString("name"), 30, NAVY);
+        box.setBackground(frame(back, 2, 14));
+        TextView name = text("سورة " + info(s).optString("name"), 30, ink);
         name.setTypeface(font);
         box.addView(name);
         box.addView(text(kind(s) + (meccan ? " (نزلت قبل الهجرة)" : " (نزلت بعد الهجرة)")
-                + " • " + count(s), 15, GOLD));
+                + " • " + count(s), 15, gold));
         return box;
     }
 
@@ -262,9 +286,9 @@ public class QuranActivity extends Activity {
     }
 
     void resize(int step) {
-        int size = MainActivity.prefs(this).getInt("size", 26) + step;
-        if (size < 18 || size > 44) return;
-        MainActivity.prefs(this).edit().putInt("size", size).apply();
+        int size = MainActivity.prefs(this).getInt("size2", 28) + step;
+        if (size < 18 || size > 46) return;
+        MainActivity.prefs(this).edit().putInt("size2", size).apply();
         turn(page, 0);
     }
 
@@ -273,10 +297,10 @@ public class QuranActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         String words = quran.getJSONArray(String.valueOf(sura))
                 .getJSONObject(aya - 1).getString("text");
-        TextView verse = text(words + " \u06DD" + number(aya), 26, NAVY);
+        TextView verse = text(words + " \u06DD" + number(aya), 28, ink);
         verse.setTypeface(font);
         box.addView(verse);
-        box.addView(text("تفسير ابن كثير", 19, GOLD));
+        box.addView(text("تفسير ابن كثير", 19, gold));
         JSONArray all = new JSONArray(read("tafsir/" + sura + ".json"));
         String tafsir = "";
         for (int i = 0; i < all.length(); i++) {
@@ -284,7 +308,7 @@ public class QuranActivity extends Activity {
             if (t.getInt("ayah") == aya) tafsir = t.getString("text");
         }
         tafsir = tafsir.replaceAll("(?s)\\s*\\[\\[.*?\\]\\]", "");
-        TextView body = text(tafsir, 20, Color.rgb(40, 35, 30));
+        TextView body = text(tafsir, 21, ink);
         body.setGravity(Gravity.START);
         box.addView(body);
         ScrollView scroll = new ScrollView(this);
@@ -301,7 +325,7 @@ public class QuranActivity extends Activity {
     }
 
     TextView button(String label, Runnable action) {
-        TextView t = text(label, 14, NAVY);
+        TextView t = text(label, 13, ink);
         t.setOnClickListener(v -> action.run());
         return t;
     }
@@ -309,7 +333,7 @@ public class QuranActivity extends Activity {
     GradientDrawable frame(int color, int stroke, int radius) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
-        d.setStroke(dp(stroke), GOLD);
+        d.setStroke(dp(stroke), gold);
         d.setCornerRadius(dp(radius));
         return d;
     }
@@ -331,7 +355,7 @@ public class QuranActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         t.setTextDirection(View.TEXT_DIRECTION_RTL);
         t.setLineSpacing(0, 1.5f);
-        t.setPadding(dp(8), dp(10), dp(8), dp(10));
+        t.setPadding(dp(6), dp(10), dp(6), dp(10));
         return t;
     }
 
