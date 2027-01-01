@@ -637,6 +637,7 @@ public class QuranActivity extends Activity {
         float availableLineWidth = getResources().getDisplayMetrics().widthPixels - dp(54);
         Paint measurePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         measurePaint.setTypeface(pageTypeface);
+        measurePaint.setFakeBoldText(true);
 
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
@@ -677,6 +678,7 @@ public class QuranActivity extends Activity {
             if ("basmallah".equals(type)) {
                 TextView b = text("﷽", size + 1, ink);
                 b.setTypeface(basmallahTypeface);
+                b.setFakeBoldText(true);
                 b.setGravity(Gravity.CENTER);
                 b.setIncludeFontPadding(false);
                 b.setPadding(0, 0, 0, 0);
@@ -731,6 +733,7 @@ public class QuranActivity extends Activity {
                     TextView token = new TextView(this);
                     token.setText(glyph);
                     token.setTypeface(pageTypeface);
+                    token.setFakeBoldText(true);
                     token.setTextSize(size * lineScale);
                     token.setTextColor(wordColor);
                     token.setGravity(Gravity.CENTER);
