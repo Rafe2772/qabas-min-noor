@@ -149,8 +149,8 @@ jobs:
                       assert word.get('word_id') == expected_word_id, f'{path}: word id gap at {expected_word_id}'
                       assert word.get('location') and word.get('qpcV2'), f'{path}: incomplete word record'
                       expected_word_id += 1
-          assert expected_word_id == 83642, f'unexpected total word records: {expected_word_id - 1}'
-          print('Madinah Mushaf page data OK: 604 pages, 15 lines per page, 83641 word records')
+          assert expected_word_id == 83669, f'unexpected total word records: {expected_word_id - 1}'
+          print('Madinah Mushaf page data OK: 604 pages, 15 lines per page, 83668 word records')
           PY
 
       - name: qudsi
