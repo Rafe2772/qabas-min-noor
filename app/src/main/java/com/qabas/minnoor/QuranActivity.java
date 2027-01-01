@@ -22,7 +22,7 @@ public class QuranActivity extends Activity {
 
     static final String AUDIO_BASE = "https://everyayah.com/data/";
     static final String[] RECITER_NAMES = {
-            "المنشاوي", "الطبلاوي", "السديس", "الشريم", "ماهر المعيقلي", "مشاري العفاسي", "محمد أيوب"
+            "المنشاوي", "الطبلاوي", "السديس", "الشريم", "ماهر المعيقلي", "مشاري العفاسي", "محمد أيوب", "فارس عباد"
     };
     static final String[] RECITER_FOLDERS = {
             "Minshawy_Murattal_128kbps",
@@ -31,7 +31,8 @@ public class QuranActivity extends Activity {
             "Saood_bin_Ibraaheem_Ash-Shuraym_128kbps",
             "MaherAlMuaiqly128kbps",
             "Alafasy_128kbps",
-            "Muhammad_Ayyoub_128kbps"
+            "Muhammad_Ayyoub_128kbps",
+            "Fares_Abbad_64kbps"
     };
 
     int ink, gold, back, paper;
