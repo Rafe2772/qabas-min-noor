@@ -132,11 +132,6 @@ public class PrayerTimesActivity extends Activity {
         try {
             Location last = locationManager.getLastKnownLocation(
                     LocationManager.NETWORK_PROVIDER);
-            if (last == null && locationManager.isProviderEnabled(
-                    LocationManager.GPS_PROVIDER)) {
-                last = locationManager.getLastKnownLocation(
-                        LocationManager.GPS_PROVIDER);
-            }
             if (last != null) {
                 fetchTimes(last.getLatitude(), last.getLongitude(), "موقعك الحالي");
                 return;
