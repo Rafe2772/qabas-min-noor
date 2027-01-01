@@ -1,3 +1,4 @@
+
 package com.qabas.minnoor;
 
 import android.app.*;
@@ -26,6 +27,8 @@ public class QuranActivity extends Activity {
     Typeface font;
     JSONArray chapters, pages;
     JSONObject quran;
+    JSONArray tajweed;
+    HashMap<String, JSONArray> tajweedMap = new HashMap<>();
     GestureDetector swipe;
 
     void theme() {
@@ -57,6 +60,7 @@ public class QuranActivity extends Activity {
         super.onCreate(state);
         font = Typeface.createFromAsset(getAssets(), "quran.ttf");
         theme();
+
         swipe = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
@@ -67,15 +71,145 @@ public class QuranActivity extends Activity {
                 return true;
             }
         });
+
         try {
             chapters = new JSONObject(read("chapters.json")).getJSONArray("chapters");
             quran = new JSONObject(read("quran.json"));
             pages = new JSONArray(read("pages.json"));
+
+            // تحميل بيانات التجويد
+            tajweed = new JSONArray(read("tajweed.json"));
+            loadTajweed();
+
             int sura = getIntent().getIntExtra("sura", 0);
             if (sura > 0) showTafsir(sura, getIntent().getIntExtra("aya", 1));
             else showList();
+
         } catch (Exception e) {
             show(text("تعذر فتح الملف: " + e.getMessage(), 18, ink));
+        }
+    }
+
+    // ===== تحميل بيانات التجويد =====
+
+    void loadTajweed() {
+        tajweedMap.clear();
+
+        for (int i = 0; i < tajweed.length(); i++) {
+            JSONObject verse = tajweed.optJSONObject(i);
+            if (verse == null) continue;
+
+            int surah = verse.optInt("surah");
+            int ayah = verse.optInt("ayah");
+
+            JSONArray annotations = verse.optJSONArray("annotations");
+
+            if (surah > 0 && ayah > 0 && annotations != null) {
+                tajweedMap.put(surah + ":" + ayah, annotations);
+            }
+        }
+    }
+
+    // ===== ألوان أحكام التجويد =====
+
+    int ruleColor(String rule) {
+        if (rule == null) return ink;
+
+        String r = rule.toLowerCase(Locale.ROOT);
+
+        if (r.contains("hamzat_wasl")
+                || r.contains("lam_shamsiyyah")
+                || r.contains("silent")) {
+            return Color.rgb(135, 135, 135);
+        }
+
+        if (r.contains("qalqalah")) {
+            return Color.rgb(210, 55, 55);
+        }
+
+        if (r.contains("ghunnah")) {
+            return Color.rgb(30, 145, 75);
+        }
+
+        if (r.contains("ikhfa")) {
+            return Color.rgb(20, 145, 155);
+        }
+
+        if (r.contains("idgham")) {
+            return Color.rgb(40, 100, 195);
+        }
+
+        if (r.contains("iqlab")) {
+            return Color.rgb(220, 125, 35);
+        }
+
+        if (r.contains("madd")) {
+            return Color.rgb(155, 75, 175);
+        }
+
+        if (r.contains("tafkhim")) {
+            return Color.rgb(165, 90, 40);
+        }
+
+        if (r.contains("tarqiq")) {
+            return Color.rgb(90, 125, 165);
+        }
+
+        return Color.rgb(185, 105, 45);
+    }
+
+    // ===== تطبيق ألوان التجويد على الآية =====
+
+    void applyTajweed(
+            SpannableStringBuilder out,
+            int from,
+            String original,
+            int removed,
+            int surah,
+            int ayah
+    ) {
+        JSONArray annotations = tajweedMap.get(surah + ":" + ayah);
+
+        if (annotations == null) return;
+
+        for (int i = 0; i < annotations.length(); i++) {
+            JSONObject a = annotations.optJSONObject(i);
+            if (a == null) continue;
+
+            int start = a.optInt("start", -1);
+            int end = a.optInt("end", -1);
+
+            // التأكد من سلامة حدود النص
+            if (start < 0 || end <= start || end > original.length()) {
+                continue;
+            }
+
+            // مراعاة حذف البسملة من بداية الآية المعروضة
+            int localStart = start - removed;
+            int localEnd = end - removed;
+
+            // تجاهل الأحكام الموجودة في الجزء المحذوف
+            if (localEnd <= 0) continue;
+
+            if (localStart < 0) localStart = 0;
+
+            int spanStart = from + localStart;
+            int spanEnd = from + localEnd;
+
+            if (spanStart < from
+                    || spanEnd > out.length()
+                    || spanEnd <= spanStart) {
+                continue;
+            }
+
+            String rule = a.optString("rule", "");
+
+            out.setSpan(
+                    new ForegroundColorSpan(ruleColor(rule)),
+                    spanStart,
+                    spanEnd,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            );
         }
     }
 
@@ -110,28 +244,35 @@ public class QuranActivity extends Activity {
 
     void play(int id) {
         release();
+
         if (id > 6236) {
             playing = 0;
             turn(page, 0);
             return;
         }
+
         playing = id;
         turn(pageOf(id), id);
+
         int s = suraOf(id);
         String url = AUDIO + String.format(Locale.US, "%03d%03d.mp3",
                 s, id - firstId(s) + 1);
+
         try {
             player = new MediaPlayer();
             player.setDataSource(url);
             player.setOnPreparedListener(MediaPlayer::start);
             player.setOnCompletionListener(m -> play(playing + 1));
+
             player.setOnErrorListener((m, a, b) -> {
                 toast("تعذر تشغيل التلاوة، تأكد من الإنترنت");
                 stop();
                 turn(page, 0);
                 return true;
             });
+
             player.prepareAsync();
+
         } catch (IOException e) {
             toast("تعذر تشغيل التلاوة");
             stop();
@@ -154,28 +295,34 @@ public class QuranActivity extends Activity {
 
     void showList() {
         List<String> rows = new ArrayList<>();
+
         for (int s = 1; s <= 114; s++) {
             rows.add(number(s) + " - سورة " + info(s).optString("name")
                     + " (" + count(s) + ") • " + kind(s));
         }
+
         ListView list = new ListView(this);
         list.addHeaderView(text("المصحف الشريف", 28, ink), null, false);
         list.addHeaderView(head("متابعة آخر صفحة", () ->
                 turn(MainActivity.prefs(this).getInt("lastPage", 1), 0)));
         list.addHeaderView(head("علاماتي", this::showMarks));
         list.addHeaderView(head("خطة الختمة", this::khatma));
+
         list.setAdapter(new ArrayAdapter<String>(this, 0, rows) {
             @Override
             public View getView(int position, View old, ViewGroup parent) {
-                TextView t = old instanceof TextView ? (TextView) old : text("", 19, ink);
+                TextView t = old instanceof TextView
+                        ? (TextView) old : text("", 19, ink);
                 t.setText(getItem(position));
                 return t;
             }
         });
+
         list.setOnItemClickListener((parent, view, position, id) -> {
             int s = position - list.getHeaderViewsCount() + 1;
             if (s > 0) openSura(s);
         });
+
         show(list);
     }
 
@@ -189,7 +336,9 @@ public class QuranActivity extends Activity {
 
     List<Integer> marks() {
         List<Integer> out = new ArrayList<>();
+
         String saved = MainActivity.prefs(this).getString("marks", null);
+
         if (saved == null) {
             int old = MainActivity.prefs(this).getInt("mark", 0);
             if (old > 0) out.add(old);
@@ -198,29 +347,41 @@ public class QuranActivity extends Activity {
                 if (!s.isEmpty()) out.add(Integer.parseInt(s));
             }
         }
+
         return out;
     }
 
     void toggleMark(int id) {
         List<Integer> m = marks();
+
         if (!m.remove(Integer.valueOf(id))) m.add(id);
+
         Collections.sort(m);
+
         StringBuilder s = new StringBuilder();
         for (int i : m) s.append(i).append(',');
+
         MainActivity.prefs(this).edit().putString("marks", s.toString()).apply();
     }
 
     void showMarks() {
         List<Integer> m = marks();
+
         if (m.isEmpty()) {
             toast("اضغط على آية لحفظ علامة");
             return;
         }
+
         String[] items = new String[m.size()];
-        for (int i = 0; i < items.length; i++) items[i] = name(m.get(i));
+
+        for (int i = 0; i < items.length; i++) {
+            items[i] = name(m.get(i));
+        }
+
         new AlertDialog.Builder(this)
                 .setTitle("علاماتي")
-                .setItems(items, (d, which) -> turn(pageOf(m.get(which)), m.get(which)))
+                .setItems(items, (d, which) ->
+                        turn(pageOf(m.get(which)), m.get(which)))
                 .show();
     }
 
@@ -229,9 +390,15 @@ public class QuranActivity extends Activity {
     void khatma() {
         SharedPreferences p = MainActivity.prefs(this);
         int days = p.getInt("khDays", 0);
+
         if (days == 0) {
             int[] plans = {30, 60, 90};
-            String[] items = {"ختمة في ٣٠ يوم", "ختمة في ٦٠ يوم", "ختمة في ٩٠ يوم"};
+            String[] items = {
+                    "ختمة في ٣٠ يوم",
+                    "ختمة في ٦٠ يوم",
+                    "ختمة في ٩٠ يوم"
+            };
+
             new AlertDialog.Builder(this)
                     .setTitle("اختر خطة الختمة")
                     .setItems(items, (d, which) -> {
@@ -242,12 +409,17 @@ public class QuranActivity extends Activity {
                     .show();
             return;
         }
+
         int from = p.getInt("khNext", 1);
-        int to = Math.min(604, from + (int) Math.ceil(604.0 / days) - 1);
+        int to = Math.min(604,
+                from + (int) Math.ceil(604.0 / days) - 1);
+
         new AlertDialog.Builder(this)
                 .setTitle("ورد اليوم")
-                .setMessage("من صفحة " + number(from) + " إلى صفحة " + number(to))
-                .setPositiveButton("اقرأ الورد", (d, w) -> turn(from, 0))
+                .setMessage("من صفحة " + number(from)
+                        + " إلى صفحة " + number(to))
+                .setPositiveButton("اقرأ الورد",
+                        (d, w) -> turn(from, 0))
                 .setNeutralButton("أتممت الورد", (d, w) -> {
                     if (to == 604) {
                         p.edit().remove("khDays").apply();
@@ -272,7 +444,9 @@ public class QuranActivity extends Activity {
 
     int firstId(int s) {
         int id = 1;
-        for (int i = 1; i < s; i++) id += info(i).optInt("total_verses");
+        for (int i = 1; i < s; i++) {
+            id += info(i).optInt("total_verses");
+        }
         return id;
     }
 
@@ -296,9 +470,12 @@ public class QuranActivity extends Activity {
 
     void turn(int p, int target) {
         if (p < 1 || p > 604) return;
+
         page = p;
         lastTarget = target;
+
         MainActivity.prefs(this).edit().putInt("lastPage", p).apply();
+
         try {
             showPage(target);
         } catch (Exception e) {
@@ -308,89 +485,161 @@ public class QuranActivity extends Activity {
 
     void showPage(int target) throws Exception {
         int size = MainActivity.prefs(this).getInt("size2", 28);
+
         List<Integer> marks = marks();
+
         int start = pages.getInt(page);
         int end = pages.getInt(page + 1);
 
         LinearLayout sheet = new LinearLayout(this);
         sheet.setOrientation(LinearLayout.VERTICAL);
         sheet.setPadding(dp(12), dp(12), dp(12), dp(12));
+
         TextView goal = null;
         int goalAt = 0;
+
         int firstShown = 0, lastShown = 0;
 
         int id = 1;
+
         for (int s = 1; s <= 114 && id < end; s++) {
             int total = info(s).optInt("total_verses");
+
             if (id + total <= start) {
                 id += total;
                 continue;
             }
+
             JSONArray verses = quran.getJSONArray(String.valueOf(s));
+
             if (firstShown == 0) firstShown = s;
             lastShown = s;
+
             SpannableStringBuilder out = new SpannableStringBuilder();
             TextView body = text("", size, ink);
+
             for (int v = 1; v <= total && id < end; v++, id++) {
                 if (id < start) continue;
-                String words = verses.getJSONObject(v - 1).getString("text");
+
+                String originalWords =
+                        verses.getJSONObject(v - 1).getString("text");
+
+                String words = originalWords;
+                int removed = 0;
+
                 if (v == 1) {
                     sheet.addView(header(s));
+
                     if (s != 1 && s != 9) {
                         int cut = -1;
-                        for (int k = 0; k < 4; k++) cut = words.indexOf(' ', cut + 1);
-                        TextView basmala = text(words.substring(0, cut), size, ink);
-                        basmala.setTypeface(font);
-                        sheet.addView(basmala);
-                        words = words.substring(cut + 1);
+
+                        for (int k = 0; k < 4; k++) {
+                            cut = words.indexOf(' ', cut + 1);
+                        }
+
+                        if (cut > 0) {
+                            TextView basmala =
+                                    text(words.substring(0, cut), size, ink);
+                            basmala.setTypeface(font);
+                            sheet.addView(basmala);
+
+                            removed = cut + 1;
+                            words = words.substring(removed);
+                        }
                     }
                 }
+
                 int from = out.length();
-                out.append(words).append(" \u06DD").append(number(v)).append(" ");
+
+                // إضافة نص الآية
+                out.append(words);
+
+                // تطبيق ألوان التجويد
+                applyTajweed(
+                        out,
+                        from,
+                        originalWords,
+                        removed,
+                        s,
+                        v
+                );
+
+                // إضافة علامة نهاية الآية
+                out.append(" \u06DD").append(number(v)).append(" ");
+
                 final int an = id;
+
                 out.setSpan(new ClickableSpan() {
                     @Override
                     public void onClick(View view) {
                         choose(an);
                     }
+
                     @Override
                     public void updateDrawState(TextPaint paint) {
-                        paint.setColor(ink);
+                        // الحفاظ على ألوان التجويد
+                        paint.setUnderlineText(false);
                     }
-                }, from, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }, from, out.length(),
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+
+                // تظليل الآية المشغلة أو المحفوظة
                 if (id == playing || marks.contains(id)) {
-                    int color = id == playing ? Color.argb(110, 90, 160, 110)
+                    int color = id == playing
+                            ? Color.argb(110, 90, 160, 110)
                             : Color.argb(70, 191, 155, 84);
-                    out.setSpan(new BackgroundColorSpan(color),
-                            from, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+
+                    out.setSpan(
+                            new BackgroundColorSpan(color),
+                            from,
+                            out.length(),
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                    );
                 }
+
                 if (id == target) {
                     goal = body;
                     goalAt = from;
                 }
             }
+
             body.setTypeface(font);
             body.setText(out);
-            body.setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD);
+            body.setJustificationMode(
+                    Layout.JUSTIFICATION_MODE_INTER_WORD);
             body.setMovementMethod(LinkMovementMethod.getInstance());
+
             sheet.addView(body);
         }
-        if (current < firstShown || current > lastShown) current = firstShown;
+
+        if (current < firstShown || current > lastShown) {
+            current = firstShown;
+        }
 
         sheet.setBackground(frame(paper, 2, 8));
+
         ScrollView scroll = new ScrollView(this);
         scroll.setPadding(dp(6), dp(4), dp(6), dp(4));
         scroll.addView(sheet);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
+
         root.addView(bar(
-                button("السورة السابقة", () -> { if (current > 1) openSura(current - 1); }),
+                button("السورة السابقة", () -> {
+                    if (current > 1) openSura(current - 1);
+                }),
                 button("أ −", () -> resize(-2)),
                 button("الخلفية", this::nextTheme),
                 button("أ +", () -> resize(2)),
-                button("السورة التالية", () -> { if (current < 114) openSura(current + 1); })));
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+                button("السورة التالية", () -> {
+                    if (current < 114) openSura(current + 1);
+                })
+        ));
+
+        root.addView(scroll, new LinearLayout.LayoutParams(
+                -1, 0, 1));
+
         root.addView(bar(
                 button("السابقة", () -> turn(page - 1, 0)),
                 button(playing > 0 ? "■ إيقاف" : "▶ المنشاوي", () -> {
@@ -402,23 +651,33 @@ public class QuranActivity extends Activity {
                     }
                 }),
                 button(number(page), () -> { }),
-                button("التالية", () -> turn(page + 1, 0))));
-        root.addView(text("التلاوة: المنشاوي • everyayah.com", 11, gold));
+                button("التالية", () -> turn(page + 1, 0))
+        ));
+
+        root.addView(text(
+                "التلاوة: المنشاوي • everyayah.com", 11, gold));
+
         show(root);
 
         final TextView view = goal;
         final int at = goalAt;
+
         if (view != null) scroll.post(() -> {
             Layout layout = view.getLayout();
             if (layout == null) return;
+
             scroll.scrollTo(0, view.getTop()
-                    + layout.getLineTop(layout.getLineForOffset(at)) - dp(40));
+                    + layout.getLineTop(layout.getLineForOffset(at))
+                    - dp(40));
         });
     }
 
     void nextTheme() {
         int t = MainActivity.prefs(this).getInt("theme", 0);
-        MainActivity.prefs(this).edit().putInt("theme", (t + 1) % 3).apply();
+
+        MainActivity.prefs(this).edit()
+                .putInt("theme", (t + 1) % 3).apply();
+
         theme();
         turn(page, lastTarget);
     }
@@ -427,18 +686,27 @@ public class QuranActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackground(frame(back, 2, 14));
-        TextView name = text("سورة " + info(s).optString("name"), 30, ink);
+
+        TextView name = text(
+                "سورة " + info(s).optString("name"), 30, ink);
         name.setTypeface(font);
+
         box.addView(name);
         box.addView(text(kind(s) + " • " + count(s), 15, gold));
+
         return box;
     }
 
     void choose(int id) {
         int s = suraOf(id);
         int v = id - firstId(s) + 1;
-        String[] items = {"▶ استمع من هنا", "تفسير ابن كثير",
-                marks().contains(id) ? "حذف العلامة" : "إضافة علامة"};
+
+        String[] items = {
+                "▶ استمع من هنا",
+                "تفسير ابن كثير",
+                marks().contains(id) ? "حذف العلامة" : "إضافة علامة"
+        };
+
         new AlertDialog.Builder(this)
                 .setTitle(name(id))
                 .setItems(items, (dialog, which) -> {
@@ -446,7 +714,8 @@ public class QuranActivity extends Activity {
                         play(id);
                     } else if (which == 1) {
                         startActivity(new Intent(this, QuranActivity.class)
-                                .putExtra("sura", s).putExtra("aya", v));
+                                .putExtra("sura", s)
+                                .putExtra("aya", v));
                     } else {
                         toggleMark(id);
                         turn(page, id);
@@ -457,40 +726,60 @@ public class QuranActivity extends Activity {
 
     void resize(int step) {
         int size = MainActivity.prefs(this).getInt("size2", 28) + step;
+
         if (size < 18 || size > 46) return;
-        MainActivity.prefs(this).edit().putInt("size2", size).apply();
+
+        MainActivity.prefs(this).edit()
+                .putInt("size2", size).apply();
+
         turn(page, 0);
     }
 
     void showTafsir(int sura, int aya) throws Exception {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
+
         String words = quran.getJSONArray(String.valueOf(sura))
                 .getJSONObject(aya - 1).getString("text");
+
         TextView verse = text(words + " \u06DD" + number(aya), 28, ink);
         verse.setTypeface(font);
+
         box.addView(verse);
         box.addView(text("تفسير ابن كثير", 19, gold));
+
         JSONArray all = new JSONArray(read("tafsir/" + sura + ".json"));
+
         String tafsir = "";
+
         for (int i = 0; i < all.length(); i++) {
             JSONObject t = all.getJSONObject(i);
-            if (t.getInt("ayah") == aya) tafsir = t.getString("text");
+            if (t.getInt("ayah") == aya) {
+                tafsir = t.getString("text");
+            }
         }
+
         tafsir = tafsir.replaceAll("(?s)\\s*\\[\\[.*?\\]\\]", "");
+
         TextView body = text(tafsir, 21, ink);
         body.setGravity(Gravity.START);
+
         box.addView(body);
+
         ScrollView scroll = new ScrollView(this);
         scroll.addView(box);
+
         show(scroll);
     }
 
     LinearLayout bar(View... items) {
         LinearLayout row = new LinearLayout(this);
+
         for (View item : items) {
-            row.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
+            row.addView(item,
+                    new LinearLayout.LayoutParams(0, -2, 1));
         }
+
         return row;
     }
 
@@ -542,7 +831,8 @@ public class QuranActivity extends Activity {
     }
 
     String kind(int s) {
-        return "meccan".equals(info(s).optString("type")) ? "مكية" : "مدنية";
+        return "meccan".equals(info(s).optString("type"))
+                ? "مكية" : "مدنية";
     }
 
     String count(int s) {
@@ -553,18 +843,25 @@ public class QuranActivity extends Activity {
     String read(String name) throws IOException {
         try (InputStream in = getAssets().open(name);
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+
             byte[] buffer = new byte[16384];
             int n;
-            while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+
+            while ((n = in.read(buffer)) > 0) {
+                out.write(buffer, 0, n);
+            }
+
             return out.toString("UTF-8");
         }
     }
 
     static String number(int n) {
         StringBuilder s = new StringBuilder();
+
         for (char c : String.valueOf(n).toCharArray()) {
             s.append((char) ('\u0660' + c - '0'));
         }
+
         return s.toString();
     }
 }
