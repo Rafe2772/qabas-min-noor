@@ -52,6 +52,22 @@ jobs:
             get $T/$i.json $A/tafsir/$i.json
           done
 
+          # أسباب النزول: بيانات مبنية على كتاب صحيح أسباب النزول (دراسة حديثية)
+          ASBAB=https://raw.githubusercontent.com/mostafaahmed97/asbab-al-nuzul-dataset/8657704d68fcd9043c8fbf1b7206962e925fd15b/data/structured/json/all.json
+          get $ASBAB $A/asbab.json
+
+          python3 - <<'PY'
+          import json
+          path = 'app/src/main/assets/asbab.json'
+          data = json.load(open(path, encoding='utf-8'))
+          assert isinstance(data, list) and data, 'invalid asbab dataset'
+          for item in data:
+              assert 1 <= int(item['surah']) <= 114, 'invalid surah'
+              assert item['ayahs'] and all(int(x) > 0 for x in item['ayahs']), 'invalid ayahs'
+              assert item['occasions'] and all(str(x).strip() for x in item['occasions']), 'empty occasion'
+          print('Asbab dataset OK:', len(data), 'records')
+          PY
+
           echo "adaebb377c60eba1bab6ef652959c7a0b4ccb4d0ca42145945c14ecdbeb4b761  $A/quran.json" | sha256sum -c
 
           python3 - <<'PY'
