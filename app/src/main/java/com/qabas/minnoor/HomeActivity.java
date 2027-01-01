@@ -57,6 +57,8 @@ public class HomeActivity extends Activity {
                         new Intent(this, HadithActivity.class).putExtra("qudsi", true))),
                 tile("📿\nحصن المسلم", () -> open(HisnActivity.class))));
         add(page, tile("🕌\nمواقيت الصلاة", () -> open(PrayerTimesActivity.class)));
+        add(page, tile("🔔\nتنبيهات أذكار الصباح والمساء",
+                () -> open(AdhkarReminderActivity.class)));
 
         Switch toggle = new Switch(this);
         toggle.setText("تذكير بالذكر كل 20 دقيقة");
