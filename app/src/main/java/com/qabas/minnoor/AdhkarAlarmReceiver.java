@@ -81,7 +81,8 @@ public class AdhkarAlarmReceiver extends BroadcastReceiver {
                     NotificationManager.IMPORTANCE_DEFAULT));
         }
 
-        Intent open = new Intent(context, HisnActivity.class);
+        Intent open = new Intent(context, HisnActivity.class)
+                .putExtra("hisn_section", key.equals(SLEEP) ? 2 : 1);
         PendingIntent content = PendingIntent.getActivity(context,
                 key.equals(MORNING) ? 711 : key.equals(EVENING) ? 712 : 713, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
