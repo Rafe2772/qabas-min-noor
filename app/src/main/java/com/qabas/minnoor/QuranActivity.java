@@ -738,8 +738,8 @@ public class QuranActivity extends Activity {
         content.addView(topBar, new LinearLayout.LayoutParams(-1, -2));
         content.addView(reciterButton(), new LinearLayout.LayoutParams(-1, -2));
         content.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        bottomBar = new LinearLayout(this);
-        bottomBar.addView(bar(
+        // شريط أفقي واحد ثابت أسفل كل صفحة، يضم أدوات المصحف في صف واحد.
+        bottomBar = bar(
                 button("الفهرس", this::showIndex),
                 button("A− / A+", this::fontSettings),
                 button("☆ فاصل", () -> { int id=firstGlobalId(data.optJSONArray("lines")); if(id>0){toggleMark(id);toast("تم حفظ موضعك");} }),
@@ -747,8 +747,13 @@ public class QuranActivity extends Activity {
                     if (playing > 0) { stop(); turn(page, 0); }
                     else { int id=firstGlobalId(data.optJSONArray("lines")); if(id>0) play(id); }
                 })
-        ));
-        content.addView(bottomBar, new LinearLayout.LayoutParams(-1, -2));
+        );
+        bottomBar.setOrientation(LinearLayout.HORIZONTAL);
+        bottomBar.setGravity(Gravity.CENTER);
+        bottomBar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        bottomBar.setBackground(frame(paper, 1, 8));
+        bottomBar.setPadding(dp(3), dp(2), dp(3), dp(2));
+        content.addView(bottomBar, new LinearLayout.LayoutParams(-1, dp(54)));
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(back);
         root.addView(content, new FrameLayout.LayoutParams(-1, -1));
