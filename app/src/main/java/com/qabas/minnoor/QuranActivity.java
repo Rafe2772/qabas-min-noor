@@ -629,7 +629,7 @@ public class QuranActivity extends Activity {
                 JSONObject decor = line.optJSONObject("decor");
                 int s = decor == null ? 1 : decor.optInt("surah", 1);
                 TextView heading = text("سُورَةُ " + info(s).optString("name"),
-                        Math.max(20, size - 2), ink);
+                        Math.max(20, size - 2), Color.BLACK);
                 heading.setTypeface(font);
                 heading.setGravity(Gravity.CENTER);
                 heading.setIncludeFontPadding(false);
@@ -641,7 +641,7 @@ public class QuranActivity extends Activity {
             }
 
             if ("basmallah".equals(type)) {
-                TextView b = text("﷽", size + 1, ink);
+                TextView b = text("﷽", size + 1, Color.BLACK);
                 b.setTypeface(basmallahTypeface);
                 b.getPaint().setFakeBoldText(true);
                 b.getPaint().setStyle(Paint.Style.FILL);
@@ -694,7 +694,7 @@ public class QuranActivity extends Activity {
                     if (glyph.isEmpty()) continue;
 
                     boolean marker = "marker".equals(word.optString("kind"));
-                    int wordColor = marker ? gold : ink;
+                    int wordColor = marker ? gold : Color.BLACK;
                     TextView token = new TextView(this);
                     token.setText(glyph);
                     token.setTypeface(pageTypeface);
