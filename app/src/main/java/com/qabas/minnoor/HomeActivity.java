@@ -53,7 +53,7 @@ public class HomeActivity extends Activity {
         add(page, row(
                 tile("✨\nالأحاديث القدسية", () -> startActivity(
                         new Intent(this, HadithActivity.class).putExtra("qudsi", true))),
-                tile("📿\nالأذكار", this::adhkar)));
+                tile("📿\nحصن المسلم", () -> open(HisnActivity.class))));
 
         Switch toggle = new Switch(this);
         toggle.setText("تذكير بالذكر كل 20 دقيقة");
@@ -75,7 +75,7 @@ public class HomeActivity extends Activity {
         LinearLayout nav = row(
                 tab("🏠\nالرئيسية", () -> scroll.smoothScrollTo(0, 0)),
                 tab("📖\nالمصحف", () -> open(QuranActivity.class)),
-                tab("🌙\nالأذكار", this::adhkar));
+                tab("🌙\nالأذكار", () -> open(HisnActivity.class)));
         nav.setBackgroundColor(CARD);
 
         LinearLayout root = column();
@@ -97,10 +97,6 @@ public class HomeActivity extends Activity {
 
     void open(Class<?> screen) {
         startActivity(new Intent(this, screen));
-    }
-
-    void adhkar() {
-        startActivity(new Intent(this, MainActivity.class).putExtra("adhkar", true));
     }
 
     LinearLayout column() {
