@@ -312,36 +312,75 @@ public class QuranActivity extends Activity {
     // ===== القائمة =====
 
     void showList() {
-        List<String> rows = new ArrayList<>();
+        List<Integer> suras = new ArrayList<>();
+        for (int s = 1; s <= 114; s++) suras.add(s);
 
-        for (int s = 1; s <= 114; s++) {
-            rows.add(number(s) + " - سورة " + info(s).optString("name")
-                    + " (" + count(s) + ") • " + kind(s));
-        }
+        LinearLayout pageBox = new LinearLayout(this);
+        pageBox.setOrientation(LinearLayout.VERTICAL);
+        pageBox.setBackgroundColor(back);
+
+        TextView title = text("فهرس سور القرآن الكريم", 23, Color.BLACK);
+        title.setTypeface(font, Typeface.BOLD);
+        title.setBackground(frame(paper, 1, 8));
+        pageBox.addView(title, new LinearLayout.LayoutParams(-1, dp(58)));
+
+        LinearLayout shortcuts = new LinearLayout(this);
+        shortcuts.setOrientation(LinearLayout.HORIZONTAL);
+        shortcuts.setGravity(Gravity.CENTER);
+        shortcuts.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        shortcuts.addView(head("متابعة آخر صفحة", () ->
+                turn(MainActivity.prefs(this).getInt("lastPage", 1), 0)),
+                new LinearLayout.LayoutParams(0, dp(48), 1));
+        shortcuts.addView(head("علاماتي", this::showMarks),
+                new LinearLayout.LayoutParams(0, dp(48), 1));
+        shortcuts.addView(head("خطة الختمة", this::khatma),
+                new LinearLayout.LayoutParams(0, dp(48), 1));
+        pageBox.addView(shortcuts);
 
         ListView list = new ListView(this);
-        list.addHeaderView(text("المصحف الشريف", 28, ink), null, false);
-        list.addHeaderView(head("متابعة آخر صفحة", () ->
-                turn(MainActivity.prefs(this).getInt("lastPage", 1), 0)));
-        list.addHeaderView(head("علاماتي", this::showMarks));
-        list.addHeaderView(head("خطة الختمة", this::khatma));
-
-        list.setAdapter(new ArrayAdapter<String>(this, 0, rows) {
+        list.setDivider(null);
+        list.setDividerHeight(dp(5));
+        list.setPadding(dp(7), dp(5), dp(7), dp(8));
+        list.setClipToPadding(false);
+        list.setAdapter(new ArrayAdapter<Integer>(this, 0, suras) {
             @Override
             public View getView(int position, View old, ViewGroup parent) {
-                TextView t = old instanceof TextView
-                        ? (TextView) old : text("", 19, ink);
-                t.setText(getItem(position));
-                return t;
+                int s = getItem(position);
+                LinearLayout card = new LinearLayout(QuranActivity.this);
+                card.setOrientation(LinearLayout.HORIZONTAL);
+                card.setGravity(Gravity.CENTER_VERTICAL);
+                card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                card.setPadding(dp(12), dp(7), dp(12), dp(7));
+                card.setBackground(frame(paper, 1, 9));
+
+                TextView numberView = text(number(s), 17, gold);
+                numberView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+                numberView.setBackground(frame(Color.rgb(245, 240, 224), 1, 24));
+                LinearLayout.LayoutParams numberParams =
+                        new LinearLayout.LayoutParams(dp(42), dp(42));
+                numberParams.setMargins(0, 0, 0, 0);
+                card.addView(numberView, numberParams);
+
+                LinearLayout details = new LinearLayout(QuranActivity.this);
+                details.setOrientation(LinearLayout.VERTICAL);
+                details.setGravity(Gravity.CENTER_VERTICAL);
+                details.setPadding(dp(12), 0, dp(8), 0);
+                TextView suraName = text("سورة " + info(s).optString("name"), 18, Color.BLACK);
+                suraName.setTypeface(font, Typeface.BOLD);
+                suraName.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+                TextView meta = text(kind(s) + " • " + count(s), 12, ink);
+                meta.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+                details.addView(suraName);
+                details.addView(meta);
+                card.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+                TextView arrow = text("‹", 25, gold);
+                card.addView(arrow, new LinearLayout.LayoutParams(dp(24), -1));
+                return card;
             }
         });
-
-        list.setOnItemClickListener((parent, view, position, id) -> {
-            int s = position - list.getHeaderViewsCount() + 1;
-            if (s > 0) openSura(s);
-        });
-
-        show(list);
+        list.setOnItemClickListener((parent, view, position, id) -> openSura(suras.get(position)));
+        pageBox.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
+        show(pageBox);
     }
 
     TextView head(String label, Runnable action) {
@@ -590,7 +629,7 @@ public class QuranActivity extends Activity {
         JSONArray lines = data.getJSONArray("lines");
         int firstGlobal = firstGlobalId(lines);
         if (firstGlobal > 0) current = suraOf(firstGlobal);
-        int size = MainActivity.prefs(this).getInt("size2", 28);
+        int size = MainActivity.prefs(this).getInt("size2", 28) + 1;
         List<Integer> savedMarks = marks();
 
         int screenHeight = getResources().getDisplayMetrics().heightPixels;
@@ -710,9 +749,10 @@ public class QuranActivity extends Activity {
                     TextView token = new TextView(this);
                     token.setText(glyph);
                     token.setTypeface(pageTypeface);
-                    token.getPaint().setStyle(Paint.Style.FILL);
+                    token.getPaint().setStyle(Paint.Style.FILL_AND_STROKE);
+                    token.getPaint().setStrokeWidth(0.22f);
                     token.setTextSize(size * lineScale);
-                    token.setTextColor(wordColor);
+                    token.setTextColor(Color.rgb(0, 0, 0));
                     token.setGravity(Gravity.CENTER);
                     token.setIncludeFontPadding(true);
                     token.setSingleLine(true);
@@ -772,14 +812,14 @@ public class QuranActivity extends Activity {
         // أسهم تقليب واضحة على جانبي صفحة المصحف.
         TextView previousPage = pageArrow("‹", "الصفحة السابقة");
         FrameLayout.LayoutParams previousParams = new FrameLayout.LayoutParams(
-                dp(42), dp(64), Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+                dp(28), dp(40), Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         previousParams.setMargins(0, 0, dp(3), 0);
         root.addView(previousPage, previousParams);
         previousPage.setOnClickListener(v -> turn(page - 1, 0));
 
         TextView nextPage = pageArrow("›", "الصفحة التالية");
         FrameLayout.LayoutParams nextParams = new FrameLayout.LayoutParams(
-                dp(42), dp(64), Gravity.LEFT | Gravity.CENTER_VERTICAL);
+                dp(28), dp(40), Gravity.LEFT | Gravity.CENTER_VERTICAL);
         nextParams.setMargins(dp(3), 0, 0, 0);
         root.addView(nextPage, nextParams);
         nextPage.setOnClickListener(v -> turn(page + 1, 0));
@@ -796,11 +836,11 @@ public class QuranActivity extends Activity {
         TextView arrow = new TextView(this);
         arrow.setText(glyph);
         arrow.setContentDescription(description);
-        arrow.setTextSize(38);
+        arrow.setTextSize(25);
         arrow.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         arrow.setTextColor(Color.WHITE);
         arrow.setGravity(Gravity.CENTER);
-        arrow.setBackground(frame(Color.argb(220, 27, 46, 37), 1, 12));
+        arrow.setBackground(frame(Color.argb(190, 27, 46, 37), 1, 9));
         arrow.setElevation(dp(8));
         arrow.setClickable(true);
         arrow.setFocusable(true);
