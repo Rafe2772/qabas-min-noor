@@ -181,6 +181,7 @@ public class QuranActivity extends Activity {
 
     // ===== تطبيق ألوان التجويد على الآية =====
 
+    // توحيد لون نص المصحف: جميع الحروف بالأسود دون تلوين أحكام التجويد.
     void applyTajweed(
             SpannableStringBuilder out,
             int from,
@@ -189,49 +190,7 @@ public class QuranActivity extends Activity {
             int surah,
             int ayah
     ) {
-        JSONArray annotations = tajweedMap.get(surah + ":" + ayah);
-
-        if (annotations == null) return;
-
-        for (int i = 0; i < annotations.length(); i++) {
-            JSONObject a = annotations.optJSONObject(i);
-            if (a == null) continue;
-
-            int start = a.optInt("start", -1);
-            int end = a.optInt("end", -1);
-
-            // التأكد من سلامة حدود النص
-            if (start < 0 || end <= start || end > original.length()) {
-                continue;
-            }
-
-            // مراعاة حذف البسملة من بداية الآية المعروضة
-            int localStart = start - removed;
-            int localEnd = end - removed;
-
-            // تجاهل الأحكام الموجودة في الجزء المحذوف
-            if (localEnd <= 0) continue;
-
-            if (localStart < 0) localStart = 0;
-
-            int spanStart = from + localStart;
-            int spanEnd = from + localEnd;
-
-            if (spanStart < from
-                    || spanEnd > out.length()
-                    || spanEnd <= spanStart) {
-                continue;
-            }
-
-            String rule = a.optString("rule", "");
-
-            out.setSpan(
-                    new ForegroundColorSpan(ruleColor(rule)),
-                    spanStart,
-                    spanEnd,
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-            );
-        }
+        // لا نضيف ألوانًا على حروف الآيات.
     }
 
     @Override
@@ -731,7 +690,7 @@ public class QuranActivity extends Activity {
                     if (glyph.isEmpty()) continue;
 
                     boolean marker = "marker".equals(word.optString("kind"));
-                    int wordColor = marker ? gold : Color.BLACK;
+                    int wordColor = Color.BLACK;
                     TextView token = new TextView(this);
                     token.setText(glyph);
                     token.setTypeface(pageTypeface);
@@ -825,7 +784,7 @@ public class QuranActivity extends Activity {
     }
 
     int tajweedColorForWord(int surah, int ayah, int wordNumber, boolean marker) {
-        if (marker) return gold;
+        if (marker) return Color.BLACK;
         JSONArray annotations = tajweedMap.get(surah + ":" + ayah);
         if (annotations == null) return ink;
         try {
@@ -880,7 +839,7 @@ public class QuranActivity extends Activity {
             lastShown = s;
 
             SpannableStringBuilder out = new SpannableStringBuilder();
-            TextView body = text("", size, ink);
+            TextView body = text("", size, Color.BLACK);
 
             for (int v = 1; v <= total && id < end; v++, id++) {
                 if (id < start) continue;
