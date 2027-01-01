@@ -47,6 +47,9 @@ public class QuranActivity extends Activity {
     GestureDetector swipe;
     final ExecutorService pageLoader = Executors.newSingleThreadExecutor();
     volatile int pageRequest = 0;
+    LinearLayout topBar, bottomBar;
+    boolean barsVisible = true;
+    boolean keepAwake = true;
 
     void theme() {
         int t = MainActivity.prefs(this).getInt("theme", 0);
