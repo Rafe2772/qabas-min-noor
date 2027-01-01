@@ -98,8 +98,12 @@ public class QuranActivity extends Activity {
             tajweed = new JSONArray(read("tajweed.json"));
             loadTajweed();
 
+            if (MainActivity.prefs(this).getInt("khDays", 0) > 0) {
+                KhatmaReminderReceiver.schedule(this);
+            }
             int sura = getIntent().getIntExtra("sura", 0);
             if (sura > 0) showTafsir(sura, getIntent().getIntExtra("aya", 1));
+            else if (getIntent().getBooleanExtra("open_khatma", false)) khatma();
             else showList();
 
         } catch (Exception e) {
@@ -453,7 +457,9 @@ public class QuranActivity extends Activity {
                     .setTitle("اختر خطة الختمة")
                     .setItems(items, (d, which) -> {
                         p.edit().putInt("khDays", plans[which])
-                                .putInt("khNext", 1).apply();
+                                .putInt("khNext", 1)
+                                .remove("khDoneDate").apply();
+                        KhatmaReminderReceiver.schedule(this);
                         khatma();
                     })
                     .show();
@@ -471,8 +477,12 @@ public class QuranActivity extends Activity {
                 .setPositiveButton("اقرأ الورد",
                         (d, w) -> turn(from, 0))
                 .setNeutralButton("أتممت الورد", (d, w) -> {
+                    p.edit().putString("khDoneDate",
+                            new java.text.SimpleDateFormat("yyyyMMdd", Locale.US)
+                                    .format(new java.util.Date())).apply();
                     if (to == 604) {
-                        p.edit().remove("khDays").apply();
+                        p.edit().remove("khDays").remove("khNext").apply();
+                        KhatmaReminderReceiver.cancel(this);
                         toast("أتممت الختمة، تقبل الله منك");
                     } else {
                         p.edit().putInt("khNext", to + 1).apply();
@@ -480,7 +490,11 @@ public class QuranActivity extends Activity {
                     }
                 })
                 .setNegativeButton("إلغاء الخطة",
-                        (d, w) -> p.edit().remove("khDays").apply())
+                        (d, w) -> {
+                            p.edit().remove("khDays").remove("khNext")
+                                    .remove("khDoneDate").apply();
+                            KhatmaReminderReceiver.cancel(this);
+                        })
                 .show();
     }
 
