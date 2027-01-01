@@ -56,6 +56,7 @@ jobs:
 
           python3 - <<'PY'
           import json
+
           a = 'app/src/main/assets/'
           load = lambda p: json.load(open(a + p, encoding='utf-8'))
 
@@ -76,9 +77,25 @@ jobs:
           assert sum(len(v) for v in q.values()) == 6236
 
           tajweed = load('tajweed.json')
+
           print('Quran OK')
           print('Tajweed type:', type(tajweed).__name__)
           print('Tajweed items:', len(tajweed))
+
+          # عرض أول جزء من بيانات التجويد لمعرفة بنيتها
+          print('========== TAJWEED STRUCTURE START ==========')
+
+          if isinstance(tajweed, list):
+              print(json.dumps(tajweed[:2], ensure_ascii=False, indent=2)[:5000])
+
+          elif isinstance(tajweed, dict):
+              print('KEYS:', list(tajweed.keys())[:30])
+              print(json.dumps(tajweed, ensure_ascii=False, indent=2)[:5000])
+
+          else:
+              print(str(tajweed)[:5000])
+
+          print('========== TAJWEED STRUCTURE END ==========')
           print('Tajweed file OK')
           PY
 
