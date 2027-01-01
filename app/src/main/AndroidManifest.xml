@@ -32,6 +32,16 @@
         <activity android:name=".AdhkarReminderActivity" android:exported="false" />
 
         <receiver
+            android:name=".KhatmaReminderReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="KHATMA_DAILY_REMINDER" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".AdhkarAlarmReceiver"
             android:enabled="true"
             android:exported="false">
