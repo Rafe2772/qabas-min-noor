@@ -45,6 +45,7 @@ public class HomeActivity extends Activity {
                 "مشاركة")));
         today.addView(share);
         add(page, today);
+        add(page, benefitCard());
 
         page.addView(text("الأقسام الرئيسة", 22, GREEN));
         add(page, tile("🌿\\nآية اليوم", () -> open(TodayVerseActivity.class)));
@@ -95,6 +96,43 @@ public class HomeActivity extends Activity {
             requestPermissions(
                     new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         }
+    }
+
+
+    LinearLayout benefitCard() {
+        String[] titles = {
+                "النية أساس العمل",
+                "حافظ على أركان الإسلام",
+                "لا تؤذِ أحدًا",
+                "اشتغل بما ينفعك",
+                "النصيحة من الدين"
+        };
+        String[] lessons = {
+                "اجعل نيتك صالحة في أعمالك اليومية؛ فالعمل يرتبط بالنية.",
+                "اعتنِ بأركان الإسلام واجعلها أساسًا ثابتًا في حياتك.",
+                "احرص ألا يصدر منك ضرر للناس بقول أو فعل.",
+                "اترك ما لا يعنيك، ووجّه وقتك لما ينفعك في دينك ودنياك.",
+                "أخلص النصيحة لله، ولكتابه، ولرسوله، ولأئمة المسلمين وعامتهم."
+        };
+        String[] sources = {
+                "حديث «إنما الأعمال بالنيات» — متفق عليه",
+                "حديث «بُني الإسلام على خمس» — متفق عليه",
+                "حديث «لا ضرر ولا ضرار» — رواه ابن ماجه وحسنه الألباني",
+                "حديث «من حسن إسلام المرء تركه ما لا يعنيه» — رواه الترمذي",
+                "حديث «الدين النصيحة» — رواه مسلم"
+        };
+        java.util.Calendar calendar = java.util.Calendar.getInstance();
+        int index = (calendar.get(java.util.Calendar.DAY_OF_YEAR)
+                + calendar.get(java.util.Calendar.YEAR)) % titles.length;
+
+        LinearLayout card = column();
+        card.setBackground(shape(CARD, GOLD, 20));
+        card.setPadding(dp(16), dp(12), dp(16), dp(12));
+        card.addView(text("🌱 فائدة اليوم", 21, GOLD));
+        card.addView(text(titles[index], 20, GREEN));
+        card.addView(text(lessons[index], 17, Color.rgb(35, 35, 30)));
+        card.addView(text(sources[index], 13, GOLD));
+        return card;
     }
 
     void hadithMenu() {
