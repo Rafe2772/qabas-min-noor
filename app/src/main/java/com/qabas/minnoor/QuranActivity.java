@@ -594,24 +594,27 @@ public class QuranActivity extends Activity {
         List<Integer> savedMarks = marks();
 
         int screenHeight = getResources().getDisplayMetrics().heightPixels;
-        int lineHeight = Math.max(34, Math.min(52,
+        int lineHeight = Math.max(42, Math.min(58,
                 (screenHeight - dp(190)) / 15));
         // احسب مساحة السطر الفعلية حتى لا تتجاوز الحروف والزخارف إطار الصفحة.
         float density = getResources().getDisplayMetrics().density;
         float availableLineWidth = getResources().getDisplayMetrics().widthPixels - dp(54);
         Paint measurePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         measurePaint.setTypeface(pageTypeface);
-        measurePaint.setFakeBoldText(true);
         measurePaint.setStyle(Paint.Style.FILL);
 
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
         outer.setPadding(dp(4), dp(4), dp(4), dp(4));
+        outer.setClipChildren(false);
+        outer.setClipToPadding(false);
         outer.setBackground(frame(back, 1, 5));
 
         LinearLayout sheet = new LinearLayout(this);
         sheet.setOrientation(LinearLayout.VERTICAL);
         sheet.setPadding(dp(6), dp(5), dp(6), dp(5));
+        sheet.setClipChildren(false);
+        sheet.setClipToPadding(false);
         sheet.setBackground(frame(paper, 0, 3));
         outer.addView(sheet, new LinearLayout.LayoutParams(-1, -1));
 
@@ -658,7 +661,8 @@ public class QuranActivity extends Activity {
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER);
             row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-            row.setClipChildren(true);
+            row.setClipChildren(false);
+            row.setClipToPadding(false);
 
             // قياس مجموع محارف السطر بخط الصفحة نفسه ثم تصغيرها بنسبة موحدة.
             float measuredLineWidth = 0f;
@@ -698,12 +702,11 @@ public class QuranActivity extends Activity {
                     TextView token = new TextView(this);
                     token.setText(glyph);
                     token.setTypeface(pageTypeface);
-                    token.getPaint().setFakeBoldText(true);
                     token.getPaint().setStyle(Paint.Style.FILL);
                     token.setTextSize(size * lineScale);
                     token.setTextColor(wordColor);
                     token.setGravity(Gravity.CENTER);
-                    token.setIncludeFontPadding(false);
+                    token.setIncludeFontPadding(true);
                     token.setSingleLine(true);
                     token.setPadding(dp(marker ? 2 : 1), 0, dp(marker ? 2 : 1), 0);
                     token.setOnClickListener(v -> choose(globalId));
