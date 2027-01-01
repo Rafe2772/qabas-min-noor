@@ -45,6 +45,7 @@ public class AdhkarReminderActivity extends Activity {
 
         addReminderRow(page, "أذكار الصباح", "morning", 7, 0);
         addReminderRow(page, "أذكار المساء", "evening", 17, 0);
+        addReminderRow(page, "أذكار النوم", "sleep", 22, 0);
 
         TextView note = text("عند وصول التنبيه اضغط عليه لفتح حصن المسلم. لا تُرسل التنبيهات خلال وضع عدم الإزعاج إذا كان الهاتف يمنعها.", 14, GOLD);
         note.setPadding(0, dp(12), 0, dp(12));
