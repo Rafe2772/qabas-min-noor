@@ -569,7 +569,7 @@ public class QuranActivity extends Activity {
         LinearLayout sheet = new LinearLayout(this);
         sheet.setOrientation(LinearLayout.VERTICAL);
         sheet.setPadding(dp(10), dp(8), dp(10), dp(8));
-        sheet.setBackground(frame(Color.WHITE, 2, 8));
+        sheet.setBackground(frame(paper, 2, 8));
 
         for (int i = 0; i < lines.length(); i++) {
             JSONObject line = lines.getJSONObject(i);
@@ -581,15 +581,15 @@ public class QuranActivity extends Activity {
             }
             if ("surah_name".equals(type)) {
                 int s = line.optJSONObject("decor").optInt("surah");
-                TextView heading = text("سُورَةُ " + info(s).optString("name"), size, Color.rgb(30, 105, 65));
+                TextView heading = text("سُورَةُ " + info(s).optString("name"), size, ink);
                 heading.setTypeface(font);
-                heading.setBackground(frame(Color.rgb(239, 248, 239), 1, 5));
+                heading.setBackground(frame(paper, 1, 5));
                 heading.setGravity(Gravity.CENTER);
                 sheet.addView(heading, new LinearLayout.LayoutParams(-1, dp(Math.max(30, size + 10))));
                 continue;
             }
             if ("basmallah".equals(type)) {
-                TextView b = text("﷽", size + 2, Color.rgb(30, 105, 65));
+                TextView b = text("﷽", size + 2, ink);
                 b.setTypeface(basmallahTypeface);
                 sheet.addView(b, new LinearLayout.LayoutParams(-1, dp(Math.max(30, size + 10))));
                 continue;
@@ -633,7 +633,7 @@ public class QuranActivity extends Activity {
                 token.setTextSize(lineTextSize);
                 token.setGravity(Gravity.CENTER);
                 token.setIncludeFontPadding(false);
-                token.setTextColor(marker ? Color.rgb(35, 125, 70)
+                token.setTextColor(marker ? gold
                         : tajweedColorForWord(surah, ayah, Integer.parseInt(parts[2]), marker));
                 token.setPadding(dp(marker ? 2 : 0), dp(1), dp(marker ? 2 : 0), dp(1));
                 token.setOnClickListener(v -> choose(globalId));
