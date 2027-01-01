@@ -1131,7 +1131,7 @@ public class QuranActivity extends Activity {
             p.setTextSize(28);p.setColor(Color.rgb(27,46,37));canvas.drawText("قَبَس مِن نُور",540,1200,p);canvas.drawText("إعداد وتقديم أستاذ محمد رافع",540,1250,p);
             File file=new File(getCacheDir(),"qabas-verse-"+sura+"-"+aya+".png");
             try(FileOutputStream out=new FileOutputStream(file)){bitmap.compress(Bitmap.CompressFormat.PNG,100,out);}bitmap.recycle();
-            Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".fileprovider",file);
+            Uri uri=android.provider.MediaStore.Images.Media.insertImage(getContentResolver(),bitmap,"قَبَس مِن نُور - آية","بطاقة آية قرآنية");
             Intent share=new Intent(Intent.ACTION_SEND);share.setType("image/png");share.putExtra(Intent.EXTRA_STREAM,uri);share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(Intent.createChooser(share,"مشاركة الآية"));
         } catch(Exception e){toast("تعذرت مشاركة البطاقة");}
