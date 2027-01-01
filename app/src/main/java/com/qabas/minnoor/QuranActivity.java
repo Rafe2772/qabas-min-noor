@@ -752,6 +752,22 @@ public class QuranActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(back);
         root.addView(content, new FrameLayout.LayoutParams(-1, -1));
+
+        // أسهم تقليب واضحة على جانبي صفحة المصحف.
+        TextView previousPage = pageArrow("‹", "الصفحة السابقة");
+        FrameLayout.LayoutParams previousParams = new FrameLayout.LayoutParams(
+                dp(42), dp(64), Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        previousParams.setMargins(0, 0, dp(3), 0);
+        root.addView(previousPage, previousParams);
+        previousPage.setOnClickListener(v -> turn(page - 1, 0));
+
+        TextView nextPage = pageArrow("›", "الصفحة التالية");
+        FrameLayout.LayoutParams nextParams = new FrameLayout.LayoutParams(
+                dp(42), dp(64), Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        nextParams.setMargins(dp(3), 0, 0, 0);
+        root.addView(nextPage, nextParams);
+        nextPage.setOnClickListener(v -> turn(page + 1, 0));
+
         scroll.setOnTouchListener((v, event) -> {
             if (event.getAction() == MotionEvent.ACTION_UP && event.getY()>v.getHeight()*.30f && event.getY()<v.getHeight()*.70f) toggleBars();
             return false;
@@ -759,6 +775,21 @@ public class QuranActivity extends Activity {
         show(root);
     }
 
+
+    TextView pageArrow(String glyph, String description) {
+        TextView arrow = new TextView(this);
+        arrow.setText(glyph);
+        arrow.setContentDescription(description);
+        arrow.setTextSize(38);
+        arrow.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        arrow.setTextColor(Color.WHITE);
+        arrow.setGravity(Gravity.CENTER);
+        arrow.setBackground(frame(Color.argb(220, 27, 46, 37), 1, 12));
+        arrow.setElevation(dp(8));
+        arrow.setClickable(true);
+        arrow.setFocusable(true);
+        return arrow;
+    }
 
     void toggleBars() {
         barsVisible=!barsVisible;
