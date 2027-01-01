@@ -3,7 +3,9 @@ package com.qabas.minnoor;
 import android.app.*;
 import android.content.*;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
@@ -23,6 +25,7 @@ public class SahihActivity extends Activity {
     List<Integer> shown = new ArrayList<>();
     int page = 0;
     String query = "";
+    boolean inDetails = false;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -35,7 +38,8 @@ public class SahihActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (book != null) showBooks();
+        if (inDetails) showPage();
+        else if (book != null) showBooks();
         else super.onBackPressed();
     }
 
@@ -97,6 +101,7 @@ public class SahihActivity extends Activity {
     }
 
     void showPage() {
+        inDetails = false;
         LinearLayout box = column();
         box.addView(text(title, 26, GREEN));
 
@@ -131,19 +136,55 @@ public class SahihActivity extends Activity {
     }
 
     void details(String number, String body) {
-        String full = body + "\n\n" + title + " - رقم " + number;
-        TextView view = text(full, 21, Color.rgb(35, 35, 30));
-        view.setTextIsSelectable(true);
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(view);
-        new AlertDialog.Builder(this)
-                .setView(scroll)
-                .setPositiveButton("إغلاق", null)
-                .setNeutralButton("مشاركة", (d, w) -> startActivity(
-                        Intent.createChooser(new Intent(Intent.ACTION_SEND)
-                                .setType("text/plain")
-                                .putExtra(Intent.EXTRA_TEXT, full), "مشاركة")))
-                .show();
+        inDetails = true;
+        String source = title + " - حديث رقم " + number;
+        String full = body + "\n\n" + source;
+
+        LinearLayout box = column();
+        box.addView(text("حديث رقم " + number, 24, GREEN));
+
+        heading(box, "أولًا: نص الحديث بسنده");
+        TextView hadith = text(body, 22, Color.rgb(35, 35, 30));
+        hadith.setTextIsSelectable(true);
+        box.addView(hadith);
+
+        heading(box, "ثانيًا: مصدر الحديث");
+        box.addView(text(source, 19, Color.rgb(35, 35, 30)));
+
+        heading(box, "ثالثًا: شرح الحديث");
+        String end = body.length() > 80
+                ? body.substring(body.length() - 80) : body;
+        box.addView(card("ابحث عن الحديث في الدرر السنية", 18, () -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(
+                        "https://dorar.net/hadith/search?q="
+                                + Uri.encode(plain(end)))));
+            } catch (Exception e) {
+                toast("لا يوجد متصفح");
+            }
+        }));
+
+        heading(box, "رابعًا: فوائد الحديث");
+        box.addView(text("غير متوفرة حاليًا لهذا الحديث", 17, GOLD));
+
+        box.addView(card("مشاركة", 18, () -> startActivity(
+                Intent.createChooser(new Intent(Intent.ACTION_SEND)
+                        .setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, full), "مشاركة"))));
+        box.addView(card("العودة للأحاديث", 18, this::showPage));
+        show(box);
+    }
+
+    // فاصل ثم عنوان القسم
+    void heading(LinearLayout box, String s) {
+        View line = new View(this);
+        line.setBackgroundColor(GOLD);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(2));
+        p.setMargins(0, dp(16), 0, dp(8));
+        box.addView(line, p);
+        TextView t = text(s, 21, GREEN);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        box.addView(t);
     }
 
     LinearLayout column() {
