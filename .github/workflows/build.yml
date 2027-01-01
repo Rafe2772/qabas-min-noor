@@ -73,6 +73,24 @@ jobs:
           json.dump(out, open('app/src/main/assets/qudsi.json', 'w', encoding='utf-8'), ensure_ascii=False)
           print('qudsi', len(out))
           PY
+      - name: sahihain
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          base = 'https://raw.githubusercontent.com/fawazahmed0/hadith-api/df57907be35291c91ad6a6691180e22ca9920784/editions/ara-'
+          for name in ['bukhari', 'muslim']:
+              data = json.load(urllib.request.urlopen(base + name + '.json'))['hadiths']
+              out = []
+              for h in data:
+                  text = h['text'].strip()
+                  if not text:
+                      continue
+                  no = h.get('arabicnumber') if name == 'muslim' else h['hadithnumber']
+                  out.append([str(int(float(no or h['hadithnumber']))), text])
+              assert len(out) > 7000, name
+              json.dump(out, open('app/src/main/assets/sahih_%s.json' % name, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+              print(name, len(out))
+          PY
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
