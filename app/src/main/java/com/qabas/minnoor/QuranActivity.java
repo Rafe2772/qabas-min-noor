@@ -64,7 +64,7 @@ public class QuranActivity extends Activity {
             ink = Color.rgb(27, 46, 37);          // #1B2E25
             gold = Color.rgb(184, 155, 94);       // #B89B5E
             back = Color.rgb(247, 245, 239);      // #F7F5EF
-            paper = Color.rgb(247, 245, 239);
+            paper = Color.WHITE;
         }
         getWindow().getDecorView().setBackgroundColor(back);
         int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
