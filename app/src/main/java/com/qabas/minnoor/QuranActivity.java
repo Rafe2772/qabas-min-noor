@@ -49,22 +49,18 @@ public class QuranActivity extends Activity {
 
     void theme() {
         int t = MainActivity.prefs(this).getInt("theme", 0);
-        if (t == 1) {
-            ink = Color.rgb(28, 48, 34);
-            gold = Color.rgb(120, 100, 45);
-            back = Color.rgb(208, 222, 203);
-            paper = Color.rgb(226, 236, 218);
-        } else if (t == 2) {
-            ink = Color.rgb(222, 214, 196);
-            gold = Color.rgb(196, 166, 100);
-            back = Color.rgb(16, 19, 24);
-            paper = Color.rgb(26, 30, 36);
+        if (t == 2) {
+            // الوضع الليلي: أخضر رمادي داكن ونص سكري هادئ.
+            ink = Color.rgb(232, 228, 217);       // #E8E4D9
+            gold = Color.rgb(184, 155, 94);       // #B89B5E
+            back = Color.rgb(18, 25, 23);         // #121917
+            paper = Color.rgb(18, 25, 23);
         } else {
-            // الثيم الافتراضي: أبيض وأخضر بطابع مصحف التجويد
-            ink = Color.rgb(28, 68, 45);
-            gold = Color.rgb(42, 125, 75);
-            back = Color.WHITE;
-            paper = Color.WHITE;
+            // الوضع النهاري: ورق دافئ ونص زمردي داكن.
+            ink = Color.rgb(27, 46, 37);          // #1B2E25
+            gold = Color.rgb(184, 155, 94);       // #B89B5E
+            back = Color.rgb(247, 245, 239);      // #F7F5EF
+            paper = Color.rgb(247, 245, 239);
         }
         getWindow().getDecorView().setBackgroundColor(back);
         int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
@@ -597,18 +593,17 @@ public class QuranActivity extends Activity {
         Paint measurePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         measurePaint.setTypeface(pageTypeface);
         measurePaint.setFakeBoldText(true);
-        measurePaint.setStyle(Paint.Style.FILL_AND_STROKE);
-        measurePaint.setStrokeWidth(0.7f);
+        measurePaint.setStyle(Paint.Style.FILL);
 
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
         outer.setPadding(dp(4), dp(4), dp(4), dp(4));
-        outer.setBackground(frame(Color.rgb(250, 253, 248), 3, 5));
+        outer.setBackground(frame(back, 1, 5));
 
         LinearLayout sheet = new LinearLayout(this);
         sheet.setOrientation(LinearLayout.VERTICAL);
         sheet.setPadding(dp(6), dp(5), dp(6), dp(5));
-        sheet.setBackground(frame(Color.WHITE, 1, 3));
+        sheet.setBackground(frame(paper, 0, 3));
         outer.addView(sheet, new LinearLayout.LayoutParams(-1, -1));
 
         for (int i = 0; i < lines.length(); i++) {
@@ -637,7 +632,7 @@ public class QuranActivity extends Activity {
             }
 
             if ("basmallah".equals(type)) {
-                TextView b = text("﷽", size + 1, Color.BLACK);
+                TextView b = text("﷽", size + 1, ink);
                 b.setTypeface(basmallahTypeface);
                 b.getPaint().setFakeBoldText(true);
                 b.getPaint().setStyle(Paint.Style.FILL);
@@ -690,7 +685,7 @@ public class QuranActivity extends Activity {
                     if (glyph.isEmpty()) continue;
 
                     boolean marker = "marker".equals(word.optString("kind"));
-                    int wordColor = Color.BLACK;
+                    int wordColor = ink;
                     TextView token = new TextView(this);
                     token.setText(glyph);
                     token.setTypeface(pageTypeface);
@@ -839,7 +834,7 @@ public class QuranActivity extends Activity {
             lastShown = s;
 
             SpannableStringBuilder out = new SpannableStringBuilder();
-            TextView body = text("", size, Color.BLACK);
+            TextView body = text("", size, ink);
 
             for (int v = 1; v <= total && id < end; v++, id++) {
                 if (id < start) continue;
@@ -999,7 +994,7 @@ public class QuranActivity extends Activity {
         int t = MainActivity.prefs(this).getInt("theme", 0);
 
         MainActivity.prefs(this).edit()
-                .putInt("theme", (t + 1) % 3).apply();
+                .putInt("theme", t == 2 ? 0 : 2).apply();
 
         theme();
         turn(page, lastTarget);
