@@ -1,4 +1,4 @@
- package com.qabas.minnoor;
+package com.qabas.minnoor;
 
 import android.app.*;
 import android.content.*;
@@ -18,8 +18,8 @@ public class QuranActivity extends Activity {
 
     static final int NAVY = Color.rgb(27, 42, 74);
     static final int GOLD = Color.rgb(150, 115, 50);
-    static final int CREAM = Color.rgb(247, 241, 227);
-    static final int PAPER = Color.rgb(253, 249, 238);
+    static final int CREAM = Color.rgb(239, 230, 208);
+    static final int PAPER = Color.rgb(248, 240, 220);
 
     int page, current = 1;
     Typeface font;
@@ -87,11 +87,11 @@ public class QuranActivity extends Activity {
         }
         ListView list = new ListView(this);
         list.addHeaderView(text("المصحف الشريف", 28, NAVY), null, false);
-        TextView resume = text("متابعة آخر صفحة", 19, GOLD);
+        TextView resume = text("متابعة آخر صفحة", 20, GOLD);
         resume.setOnClickListener(v ->
                 turn(MainActivity.prefs(this).getInt("lastPage", 1), 0));
         list.addHeaderView(resume);
-        TextView mark = text("الذهاب إلى علامتي", 19, GOLD);
+        TextView mark = text("الذهاب إلى علامتي", 20, GOLD);
         mark.setOnClickListener(v -> {
             int id = MainActivity.prefs(this).getInt("mark", 0);
             if (id == 0) toast("اضغط على آية لحفظ علامة");
@@ -101,7 +101,7 @@ public class QuranActivity extends Activity {
         list.setAdapter(new ArrayAdapter<String>(this, 0, rows) {
             @Override
             public View getView(int position, View old, ViewGroup parent) {
-                TextView t = old instanceof TextView ? (TextView) old : text("", 18, NAVY);
+                TextView t = old instanceof TextView ? (TextView) old : text("", 19, NAVY);
                 t.setText(getItem(position));
                 return t;
             }
@@ -119,7 +119,6 @@ public class QuranActivity extends Activity {
         turn(pageOf(first), first);
     }
 
-    // رقم أول آية في السورة من ١ إلى ٦٢٣٦
     int firstId(int s) {
         int id = 1;
         for (int i = 1; i < s; i++) id += info(i).optInt("total_verses");
@@ -144,7 +143,7 @@ public class QuranActivity extends Activity {
     }
 
     void showPage(int target) throws Exception {
-        int size = MainActivity.prefs(this).getInt("size", 22);
+        int size = MainActivity.prefs(this).getInt("size", 26);
         int mark = MainActivity.prefs(this).getInt("mark", 0);
         int start = pages.getInt(page);
         int end = pages.getInt(page + 1);
@@ -153,7 +152,7 @@ public class QuranActivity extends Activity {
         sheet.setOrientation(LinearLayout.VERTICAL);
         sheet.setPadding(dp(12), dp(12), dp(12), dp(12));
         View goal = null;
-        int firstShown = 0;
+        int firstShown = 0, lastShown = 0;
 
         int id = 1;
         for (int s = 1; s <= 114 && id < end; s++) {
@@ -164,13 +163,13 @@ public class QuranActivity extends Activity {
             }
             JSONArray verses = quran.getJSONArray(String.valueOf(s));
             if (firstShown == 0) firstShown = s;
+            lastShown = s;
             SpannableStringBuilder out = new SpannableStringBuilder();
-            View header = null;
             for (int v = 1; v <= total && id < end; v++, id++) {
                 if (id < start) continue;
                 String words = verses.getJSONObject(v - 1).getString("text");
                 if (v == 1) {
-                    header = header(s);
+                    View header = header(s);
                     sheet.addView(header);
                     if (id == target) goal = header;
                     if (s != 1 && s != 9) {
@@ -208,9 +207,7 @@ public class QuranActivity extends Activity {
             sheet.addView(body);
             if (goal == null && target >= firstId(s) && target < id) goal = body;
         }
-        if (current < firstShown || current >= firstShown + sheet.getChildCount()) {
-            current = firstShown;
-        }
+        if (current < firstShown || current > lastShown) current = firstShown;
 
         sheet.setBackground(frame(PAPER, 3, 6));
         ScrollView scroll = new ScrollView(this);
@@ -240,11 +237,11 @@ public class QuranActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackground(frame(CREAM, 2, 14));
-        TextView name = text("سورة " + info(s).optString("name"), 28, NAVY);
+        TextView name = text("سورة " + info(s).optString("name"), 30, NAVY);
         name.setTypeface(font);
         box.addView(name);
         box.addView(text(kind(s) + (meccan ? " (نزلت قبل الهجرة)" : " (نزلت بعد الهجرة)")
-                + " • " + count(s), 14, GOLD));
+                + " • " + count(s), 15, GOLD));
         return box;
     }
 
@@ -265,8 +262,8 @@ public class QuranActivity extends Activity {
     }
 
     void resize(int step) {
-        int size = MainActivity.prefs(this).getInt("size", 22) + step;
-        if (size < 16 || size > 40) return;
+        int size = MainActivity.prefs(this).getInt("size", 26) + step;
+        if (size < 18 || size > 44) return;
         MainActivity.prefs(this).edit().putInt("size", size).apply();
         turn(page, 0);
     }
@@ -276,10 +273,10 @@ public class QuranActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         String words = quran.getJSONArray(String.valueOf(sura))
                 .getJSONObject(aya - 1).getString("text");
-        TextView verse = text(words + " \u06DD" + number(aya), 24, NAVY);
+        TextView verse = text(words + " \u06DD" + number(aya), 26, NAVY);
         verse.setTypeface(font);
         box.addView(verse);
-        box.addView(text("تفسير ابن كثير", 18, GOLD));
+        box.addView(text("تفسير ابن كثير", 19, GOLD));
         JSONArray all = new JSONArray(read("tafsir/" + sura + ".json"));
         String tafsir = "";
         for (int i = 0; i < all.length(); i++) {
@@ -287,7 +284,7 @@ public class QuranActivity extends Activity {
             if (t.getInt("ayah") == aya) tafsir = t.getString("text");
         }
         tafsir = tafsir.replaceAll("(?s)\\s*\\[\\[.*?\\]\\]", "");
-        TextView body = text(tafsir, 19, Color.rgb(40, 40, 40));
+        TextView body = text(tafsir, 20, Color.rgb(40, 35, 30));
         body.setGravity(Gravity.START);
         box.addView(body);
         ScrollView scroll = new ScrollView(this);
@@ -333,7 +330,7 @@ public class QuranActivity extends Activity {
         t.setTextColor(color);
         t.setGravity(Gravity.CENTER);
         t.setTextDirection(View.TEXT_DIRECTION_RTL);
-        t.setLineSpacing(0, 1.25f);
+        t.setLineSpacing(0, 1.5f);
         t.setPadding(dp(8), dp(10), dp(8), dp(10));
         return t;
     }
@@ -377,3 +374,4 @@ public class QuranActivity extends Activity {
         return s.toString();
     }
 }
+// نهاية الملف
