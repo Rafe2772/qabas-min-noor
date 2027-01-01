@@ -716,27 +716,94 @@ public class QuranActivity extends Activity {
         scroll.setPadding(dp(4), dp(4), dp(4), dp(4));
         scroll.addView(outer, new ScrollView.LayoutParams(-1, -1));
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.addView(bar(
-                button("السورة السابقة", () -> { if (current > 1) openSura(current - 1); }),
-                button("أ −", () -> resize(-2)),
-                button("الخلفية", this::nextTheme),
-                button("أ +", () -> resize(2)),
-                button("السورة التالية", () -> { if (current < 114) openSura(current + 1); })
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.VERTICAL);
+        TextView title = text("سورة " + info(current).optString("name")
+                + " • الجزء " + number(juzForPage(page)) + " • صفحة " + number(page), 15, ink);
+        title.setBackground(frame(paper, 0, 2));
+        title.setOnClickListener(v -> quickSearch());
+        topBar.addView(title);
+        topBar.addView(bar(button("بحث", this::quickSearch), button("الفهرس", this::showIndex)));
+        content.addView(topBar, new LinearLayout.LayoutParams(-1, -2));
+        content.addView(reciterButton(), new LinearLayout.LayoutParams(-1, -2));
+        content.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        bottomBar = new LinearLayout(this);
+        bottomBar.addView(bar(
+                button("الفهرس", this::showIndex),
+                button("A− / A+", this::fontSettings),
+                button("☆ فاصل", () -> { int id=firstGlobalId(data.optJSONArray("lines")); if(id>0){toggleMark(id);toast("تم حفظ موضعك");} }),
+                button(playing > 0 ? "■ إيقاف" : "▶ تلاوة", () -> {
+                    if (playing > 0) { stop(); turn(page, 0); }
+                    else { int id=firstGlobalId(data.optJSONArray("lines")); if(id>0) play(id); }
+                })
         ));
-        root.addView(reciterButton(), new LinearLayout.LayoutParams(-1, -2));
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        root.addView(bar(
-                button("السابقة", () -> turn(page - 1, 0)),
-                button(number(page), () -> { }),
-                button("التالية", () -> turn(page + 1, 0))
-        ));
-        // زر التلاوة ثابت أسفل الصفحة وخارج منطقة التمرير.
-        root.addView(playbackButton(data));
-        root.addView(text("مصحف المدينة المنورة • رواية حفص", 11,
-                Color.rgb(35, 125, 70)));
+        content.addView(bottomBar, new LinearLayout.LayoutParams(-1, -2));
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(back);
+        root.addView(content, new FrameLayout.LayoutParams(-1, -1));
+        scroll.setOnTouchListener((v, event) -> {
+            if (event.getAction() == MotionEvent.ACTION_UP && event.getY()>v.getHeight()*.30f && event.getY()<v.getHeight()*.70f) toggleBars();
+            return false;
+        });
         show(root);
+    }
+
+
+    void toggleBars() {
+        barsVisible=!barsVisible;
+        if(topBar!=null) topBar.setVisibility(barsVisible?View.VISIBLE:View.GONE);
+        if(bottomBar!=null) bottomBar.setVisibility(barsVisible?View.VISIBLE:View.GONE);
+    }
+    int juzForPage(int p) {
+        int[] starts={1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582};
+        int j=1; for(int i=0;i<starts.length;i++) if(p>=starts[i]) j=i+1; return j;
+    }
+    void showIndex() {
+        String[] items={"السور","الأجزاء","علاماتي","مفضلتي","متابعة آخر موضع"};
+        new AlertDialog.Builder(this).setTitle("فهرس المصحف").setItems(items,(d,w)->{
+            if(w==0) showList(); else if(w==1) showJuzList(); else if(w==2) showMarks();
+            else if(w==3) showFavorites(); else turn(MainActivity.prefs(this).getInt("lastPage",1),0);
+        }).show();
+    }
+    void showJuzList() {
+        String[] names=new String[30]; for(int i=0;i<30;i++) names[i]="الجزء "+number(i+1);
+        new AlertDialog.Builder(this).setTitle("اختر الجزء").setItems(names,(d,w)->{
+            int[] starts={1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582};
+            turn(starts[w],0);
+        }).show();
+    }
+    void quickSearch() {
+        EditText input=new EditText(this); input.setSingleLine(true); input.setHint("اسم السورة أو رقم الصفحة");
+        new AlertDialog.Builder(this).setTitle("بحث سريع").setView(input).setPositiveButton("انتقال",(d,w)->{
+            String q=input.getText().toString().trim();
+            try { int n=Integer.parseInt(q); if(n>=1 && n<=604) turn(n,0); }
+            catch(Exception e){ for(int s=1;s<=114;s++) if(info(s).optString("name").contains(q)){openSura(s);break;} }
+        }).setNegativeButton("إلغاء",null).show();
+    }
+    void fontSettings() {
+        String[] a={"تصغير الخط","تكبير الخط","الوضع النهاري / الليلي","التقليب الأفقي / العمودي","تبديل إبقاء الشاشة مضاءة"};
+        new AlertDialog.Builder(this).setTitle("إعدادات القراءة").setItems(a,(d,w)->{
+            if(w==0) resize(-2); else if(w==1) resize(2); else if(w==2) nextTheme();
+            else if(w==3){boolean v=MainActivity.prefs(this).getBoolean("quran_vertical",false);MainActivity.prefs(this).edit().putBoolean("quran_vertical",!v).apply();toast(!v?"تم تفعيل التمرير العمودي":"تم تفعيل التقليب الأفقي");}
+            else {keepAwake=!keepAwake;if(keepAwake)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
+        }).show();
+    }
+    List<Integer> favorites() {
+        List<Integer> out=new ArrayList<>(); String raw=MainActivity.prefs(this).getString("quran_favorites","");
+        for(String x:raw.split(",")) try{if(!x.isEmpty())out.add(Integer.parseInt(x));}catch(Exception ignored){}
+        return out;
+    }
+    void toggleFavorite(int id) {
+        List<Integer> a=favorites(); if(!a.remove(Integer.valueOf(id)))a.add(id);
+        StringBuilder b=new StringBuilder();for(int x:a)b.append(x).append(',');
+        MainActivity.prefs(this).edit().putString("quran_favorites",b.toString()).apply();
+    }
+    void showFavorites() {
+        List<Integer> a=favorites(); if(a.isEmpty()){toast("لا توجد آيات محفوظة");return;}
+        String[] labels=new String[a.size()];for(int i=0;i<a.size();i++)labels[i]=name(a.get(i));
+        new AlertDialog.Builder(this).setTitle("مفضلتي").setItems(labels,(d,w)->turn(pageOf(a.get(w)),a.get(w))).show();
     }
 
     TextView playbackButton(JSONObject data) {
