@@ -65,8 +65,9 @@ public class AdhkarAlarmReceiver extends BroadcastReceiver {
             return;
         }
 
-        String key = MORNING.equalsIgnoreCase(action.replace("ADHKAR_", ""))
-                ? MORNING : EVENING;
+        String alarmKey = action.replace("ADHKAR_", "").toLowerCase(java.util.Locale.ROOT);
+        String key = MORNING.equals(alarmKey) ? MORNING
+                : SLEEP.equals(alarmKey) ? SLEEP : EVENING;
         android.content.SharedPreferences p = MainActivity.prefs(context);
         if (!p.getBoolean(key + "_on", false)) return;
 
@@ -76,13 +77,13 @@ public class AdhkarAlarmReceiver extends BroadcastReceiver {
                 (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(new NotificationChannel(
-                    CHANNEL, "تنبيهات أذكار الصباح والمساء",
+                    CHANNEL, "تنبيهات أذكار الصباح والمساء والنوم",
                     NotificationManager.IMPORTANCE_DEFAULT));
         }
 
         Intent open = new Intent(context, HisnActivity.class);
         PendingIntent content = PendingIntent.getActivity(context,
-                key.equals(MORNING) ? 711 : 712, open,
+                key.equals(MORNING) ? 711 : key.equals(EVENING) ? 712 : 713, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         String title = key.equals(MORNING) ? "حان وقت أذكار الصباح"
