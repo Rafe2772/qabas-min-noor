@@ -14,6 +14,8 @@ import android.view.*;
 import android.widget.*;
 import java.io.*;
 import java.util.*;
+import java.net.*;
+import java.util.concurrent.*;
 import org.json.*;
 
 public class QuranActivity extends Activity {
@@ -30,6 +32,8 @@ public class QuranActivity extends Activity {
     JSONArray tajweed;
     HashMap<String, JSONArray> tajweedMap = new HashMap<>();
     GestureDetector swipe;
+    final ExecutorService pageLoader = Executors.newSingleThreadExecutor();
+    volatile int pageRequest = 0;
 
     void theme() {
         int t = MainActivity.prefs(this).getInt("theme", 0);
@@ -483,7 +487,236 @@ public class QuranActivity extends Activity {
         }
     }
 
-    void showPage(int target) throws Exception {
+    // ===== عارض مصحف المدينة المنورة: صفحة ثابتة من 15 سطرًا =====
+
+    void showPage(int target) {
+        final int requestedPage = page;
+        final int request = ++pageRequest;
+        pageLoader.execute(() -> {
+            try {
+                JSONObject data = new JSONObject(read(
+                        "mushaf-pages/page-" + String.format(Locale.US, "%03d", requestedPage) + ".json"));
+                Typeface pageTypeface = Typeface.createFromFile(
+                        downloadMushafFont(requestedPage, false));
+                Typeface basmallahTypeface = Typeface.createFromFile(
+                        downloadMushafFont(0, true));
+                runOnUiThread(() -> {
+                    if (request != pageRequest || page != requestedPage || isFinishing()) return;
+                    try {
+                        buildMadinahPage(data, pageTypeface, basmallahTypeface, target);
+                    } catch (Exception e) {
+                        showLegacyAfterMadinahError(target, e);
+                    }
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (request != pageRequest || page != requestedPage || isFinishing()) return;
+                    showLegacyAfterMadinahError(target, e);
+                });
+            }
+        });
+    }
+
+    File downloadMushafFont(int pageNumber, boolean basmallah) throws Exception {
+        File folder = new File(getFilesDir(), "mushaf-fonts");
+        if (!folder.exists() && !folder.mkdirs()) throw new IOException("تعذر إنشاء مجلد الخطوط");
+        String fileName = basmallah ? "QCF2BSML.ttf"
+                : String.format(Locale.US, "QCF2%03d.ttf", pageNumber);
+        File target = new File(folder, fileName);
+        if (target.isFile() && target.length() > 10000) return target;
+
+        String url = basmallah
+                ? "https://raw.githubusercontent.com/nuqayah/qpc-fonts/8a4f39d563ea69c994416a1692827e38156c548d/mushaf-v2/QCF2BSML.ttf"
+                : "https://raw.githubusercontent.com/nuqayah/qpc-fonts/8a4f39d563ea69c994416a1692827e38156c548d/mushaf-v2/" + fileName;
+        File temp = new File(folder, fileName + ".tmp");
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        connection.setConnectTimeout(15000);
+        connection.setReadTimeout(20000);
+        connection.setInstanceFollowRedirects(true);
+        try (InputStream in = connection.getInputStream();
+             FileOutputStream out = new FileOutputStream(temp)) {
+            byte[] buffer = new byte[16384];
+            int n;
+            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+        } finally {
+            connection.disconnect();
+        }
+        if (!temp.isFile() || temp.length() < 10000) {
+            temp.delete();
+            throw new IOException("ملف خط المصحف غير مكتمل");
+        }
+        if (target.exists()) target.delete();
+        if (!temp.renameTo(target)) throw new IOException("تعذر حفظ خط المصحف");
+        return target;
+    }
+
+    void showLegacyAfterMadinahError(int target, Exception error) {
+        try {
+            toast("تعذر تحميل خط الصفحة؛ سيتم عرض النسخة الاحتياطية");
+            showLegacyPage(target);
+        } catch (Exception fallbackError) {
+            show(text("تعذر فتح الصفحة: " + fallbackError.getMessage(), 18, ink));
+        }
+    }
+
+    void buildMadinahPage(JSONObject data, Typeface pageTypeface,
+                          Typeface basmallahTypeface, int target) throws Exception {
+        JSONArray lines = data.getJSONArray("lines");
+        int size = MainActivity.prefs(this).getInt("size2", 28);
+        List<Integer> savedMarks = marks();
+
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setPadding(dp(10), dp(8), dp(10), dp(8));
+        sheet.setBackground(frame(Color.WHITE, 2, 8));
+
+        for (int i = 0; i < lines.length(); i++) {
+            JSONObject line = lines.getJSONObject(i);
+            String type = line.optString("type", "blank");
+            if ("blank".equals(type)) {
+                View blank = new View(this);
+                sheet.addView(blank, new LinearLayout.LayoutParams(-1, 0, 1));
+                continue;
+            }
+            if ("surah_name".equals(type)) {
+                int s = line.optJSONObject("decor").optInt("surah");
+                TextView heading = text("سُورَةُ " + info(s).optString("name"), size, Color.rgb(30, 105, 65));
+                heading.setTypeface(font);
+                heading.setBackground(frame(Color.rgb(239, 248, 239), 1, 5));
+                sheet.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+                continue;
+            }
+            if ("basmallah".equals(type)) {
+                TextView b = text("﷽", size + 2, Color.rgb(30, 105, 65));
+                b.setTypeface(basmallahTypeface);
+                sheet.addView(b, new LinearLayout.LayoutParams(-1, -2));
+                continue;
+            }
+
+            JSONArray words = line.optJSONArray("words");
+            if (words == null || words.length() == 0) continue;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            boolean centered = line.optBoolean("centered", false);
+
+            ArrayList<View> wordViews = new ArrayList<>();
+            for (int w = 0; w < words.length(); w++) {
+                JSONObject word = words.getJSONObject(w);
+                String location = word.optString("location");
+                String[] parts = location.split(":");
+                if (parts.length != 3) continue;
+                int surah = Integer.parseInt(parts[0]);
+                int ayah = Integer.parseInt(parts[1]);
+                int globalId = firstId(surah) + ayah - 1;
+                String glyph = word.optString("qpcV2");
+                boolean marker = "marker".equals(word.optString("kind"));
+
+                TextView token = new TextView(this);
+                token.setText(glyph);
+                token.setTypeface(pageTypeface);
+                token.setTextSize(size);
+                token.setGravity(Gravity.CENTER);
+                token.setIncludeFontPadding(false);
+                token.setTextColor(marker ? Color.rgb(35, 125, 70)
+                        : tajweedColorForWord(surah, ayah, Integer.parseInt(parts[2]), marker));
+                token.setPadding(dp(marker ? 2 : 0), dp(1), dp(marker ? 2 : 0), dp(1));
+                token.setOnClickListener(v -> choose(globalId));
+
+                if (globalId == playing || savedMarks.contains(globalId)) {
+                    int highlight = globalId == playing
+                            ? Color.argb(90, 90, 160, 110)
+                            : Color.argb(65, 191, 155, 84);
+                    token.setBackgroundColor(highlight);
+                }
+                wordViews.add(token);
+            }
+
+            for (int w = 0; w < wordViews.size(); w++) {
+                row.addView(wordViews.get(w), new LinearLayout.LayoutParams(
+                        -2, -2));
+                if (!centered && w < wordViews.size() - 1) {
+                    View gap = new View(this);
+                    row.addView(gap, new LinearLayout.LayoutParams(0, 1, 1));
+                }
+            }
+            if (centered) row.setGravity(Gravity.CENTER);
+            sheet.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setPadding(dp(5), dp(4), dp(5), dp(4));
+        scroll.addView(sheet);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.addView(bar(
+                button("السورة السابقة", () -> { if (current > 1) openSura(current - 1); }),
+                button("أ −", () -> resize(-2)),
+                button("الخلفية", this::nextTheme),
+                button("أ +", () -> resize(2)),
+                button("السورة التالية", () -> { if (current < 114) openSura(current + 1); })
+        ));
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(bar(
+                button("السابقة", () -> turn(page - 1, 0)),
+                button(playing > 0 ? "■ إيقاف" : "▶ المنشاوي", () -> {
+                    if (playing > 0) { stop(); turn(page, 0); }
+                    else {
+                        JSONArray firstLine = data.optJSONArray("lines");
+                        int firstIdOnPage = firstGlobalId(firstLine);
+                        if (firstIdOnPage > 0) play(firstIdOnPage);
+                    }
+                }),
+                button(number(page), () -> { }),
+                button("التالية", () -> turn(page + 1, 0))
+        ));
+        root.addView(text("مصحف المدينة المنورة • رواية حفص", 11, Color.rgb(35, 125, 70)));
+        show(root);
+    }
+
+    int firstGlobalId(JSONArray lines) {
+        if (lines == null) return 0;
+        for (int i = 0; i < lines.length(); i++) {
+            JSONArray words = lines.optJSONObject(i) == null ? null
+                    : lines.optJSONObject(i).optJSONArray("words");
+            if (words == null) continue;
+            for (int j = 0; j < words.length(); j++) {
+                String[] p = words.optJSONObject(j).optString("location").split(":");
+                if (p.length == 3) {
+                    try { return firstId(Integer.parseInt(p[0])) + Integer.parseInt(p[1]) - 1; }
+                    catch (Exception ignored) { }
+                }
+            }
+        }
+        return 0;
+    }
+
+    int tajweedColorForWord(int surah, int ayah, int wordNumber, boolean marker) {
+        if (marker) return Color.rgb(35, 125, 70);
+        JSONArray annotations = tajweedMap.get(surah + ":" + ayah);
+        if (annotations == null) return Color.rgb(35, 45, 35);
+        try {
+            String verse = quran.getJSONArray(String.valueOf(surah))
+                    .getJSONObject(ayah - 1).getString("text");
+            String[] tokens = verse.trim().split("\\s+");
+            if (wordNumber < 1 || wordNumber > tokens.length) return Color.rgb(35, 45, 35);
+            int start = 0;
+            for (int i = 0; i < wordNumber - 1; i++) start += tokens[i].length() + 1;
+            int end = start + tokens[wordNumber - 1].length();
+            for (int i = 0; i < annotations.length(); i++) {
+                JSONObject a = annotations.optJSONObject(i);
+                if (a == null) continue;
+                int aStart = a.optInt("start", -1);
+                int aEnd = a.optInt("end", -1);
+                if (aStart < end && aEnd > start) return ruleColor(a.optString("rule", ""));
+            }
+        } catch (Exception ignored) { }
+        return Color.rgb(35, 45, 35);
+    }
+
+    void showLegacyPage(int target) throws Exception {
         int size = MainActivity.prefs(this).getInt("size2", 28);
 
         List<Integer> marks = marks();
