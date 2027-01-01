@@ -32,6 +32,7 @@ public class HisnActivity extends Activity {
     int finished, total, activeSectionId;
     MediaPlayer player;
     TextView playingButton;
+    ScrollView activeScroll;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -207,15 +208,7 @@ public class HisnActivity extends Activity {
         if (resumeIndex > 0 && resumeIndex < cards.size()) {
             View target = cards.get(resumeIndex);
             target.post(() -> {
-                ScrollView scroll = (ScrollView) target.getParent();
-                while (scroll != null && !(scroll instanceof ScrollView)) {
-                    ViewParent parent = scroll.getParent();
-                    scroll = parent instanceof ScrollView ? (ScrollView) parent : null;
-                }
-                if (target.getParent() instanceof ViewGroup) {
-                    target.getParent().requestChildFocus(target, target);
-                }
-                target.requestFocus();
+                if (activeScroll != null) activeScroll.smoothScrollTo(0, target.getTop());
             });
         }
     }
@@ -302,6 +295,7 @@ public class HisnActivity extends Activity {
     void show(LinearLayout box) {
         box.setPadding(dp(16), dp(14), dp(16), dp(20));
         ScrollView scroll = new ScrollView(this);
+        activeScroll = scroll;
         scroll.setFitsSystemWindows(true);
         scroll.addView(box);
         setContentView(scroll);
