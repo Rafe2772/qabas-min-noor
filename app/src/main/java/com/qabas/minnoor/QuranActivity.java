@@ -50,6 +50,9 @@ public class QuranActivity extends Activity {
     LinearLayout topBar, bottomBar;
     boolean barsVisible = true;
     boolean keepAwake = true;
+    boolean memorizeMode = false;
+    int memorizeStartId, memorizeEndId;
+    int memorizeCyclesRemaining, memorizeCyclesTotal;
 
     void theme() {
         int t = MainActivity.prefs(this).getInt("theme", 0);
@@ -248,7 +251,7 @@ public class QuranActivity extends Activity {
             player = new MediaPlayer();
             player.setDataSource(url);
             player.setOnPreparedListener(MediaPlayer::start);
-            player.setOnCompletionListener(m -> play(playing + 1));
+            player.setOnCompletionListener(m -> onAudioCompleted());
 
             player.setOnErrorListener((m, a, b) -> {
                 toast("تعذر تشغيل التلاوة، تأكد من الإنترنت");
@@ -307,6 +310,28 @@ public class QuranActivity extends Activity {
     void stop() {
         release();
         playing = 0;
+        memorizeMode = false;
+        memorizeCyclesRemaining = 0;
+    }
+
+    void onAudioCompleted() {
+        int completedId = playing;
+        if (memorizeMode) {
+            if (completedId >= memorizeEndId) {
+                memorizeCyclesRemaining--;
+                if (memorizeCyclesRemaining > 0) {
+                    play(memorizeStartId);
+                } else {
+                    stop();
+                    toast("انتهى تكرار المقطع، أحسنت");
+                    turn(page, 0);
+                }
+            } else {
+                play(completedId + 1);
+            }
+            return;
+        }
+        play(completedId + 1);
     }
 
     // ===== القائمة =====
@@ -336,6 +361,8 @@ public class QuranActivity extends Activity {
         shortcuts.addView(head("خطة الختمة", this::khatma),
                 new LinearLayout.LayoutParams(0, dp(48), 1));
         shortcuts.addView(head("إحصائياتي", this::showReadingStats),
+                new LinearLayout.LayoutParams(0, dp(48), 1));
+        shortcuts.addView(head("الحفظ", () -> showMemorizationSetup(1, 1)),
                 new LinearLayout.LayoutParams(0, dp(48), 1));
         pageBox.addView(shortcuts);
 
@@ -1262,16 +1289,184 @@ public class QuranActivity extends Activity {
     }
 
     void choose(int id) {
-        int s=suraOf(id), v=id-firstId(s)+1;
-        String[] items={"تفسير ابن كثير","معاني كلمات الآية","إضافة / حذف من مفضلتي","مشاركة الآية كبطاقة","▶ استمع من هنا",marks().contains(id)?"حذف الفاصل":"حفظ فاصل"};
-        new AlertDialog.Builder(this).setTitle(name(id)).setItems(items,(d,w)->{
-            if(w==0) showTafsirDialog(s,v);
-            else if(w==1) showWordMeanings(s,v);
-            else if(w==2){toggleFavorite(id);toast("تم تحديث المفضلة");}
-            else if(w==3) shareVerseCard(s,v);
-            else if(w==4) play(id);
-            else {toggleMark(id);toast("تم تحديث الفواصل");turn(page,id);}
+        int s = suraOf(id), v = id - firstId(s) + 1;
+        String[] items = {
+                "تفسير ابن كثير",
+                "معاني كلمات الآية",
+                "أسباب النزول",
+                "مصحف الحفظ والتكرار",
+                "إضافة / حذف من مفضلتي",
+                "مشاركة الآية كبطاقة",
+                "▶ استمع من هنا",
+                marks().contains(id) ? "حذف الفاصل" : "حفظ فاصل"
+        };
+        new AlertDialog.Builder(this).setTitle(name(id)).setItems(items, (d, w) -> {
+            if (w == 0) showTafsirDialog(s, v);
+            else if (w == 1) showWordMeanings(s, v);
+            else if (w == 2) showAsbabDialog(s, v);
+            else if (w == 3) showMemorizationSetup(s, v);
+            else if (w == 4) { toggleFavorite(id); toast("تم تحديث المفضلة"); }
+            else if (w == 5) shareVerseCard(s, v);
+            else if (w == 6) play(id);
+            else { toggleMark(id); toast("تم تحديث الفواصل"); turn(page, id); }
         }).show();
+    }
+
+    // ===== أسباب النزول =====
+
+    void showAsbabDialog(int sura, int aya) {
+        try {
+            JSONArray all = new JSONArray(read("asbab.json"));
+            StringBuilder result = new StringBuilder();
+            int reports = 0;
+
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject item = all.optJSONObject(i);
+                if (item == null || item.optInt("surah") != sura) continue;
+                JSONArray ayahs = item.optJSONArray("ayahs");
+                JSONArray occasions = item.optJSONArray("occasions");
+                if (ayahs == null || occasions == null) continue;
+
+                boolean matches = false;
+                for (int a = 0; a < ayahs.length(); a++) {
+                    if (ayahs.optInt(a) == aya) {
+                        matches = true;
+                        break;
+                    }
+                }
+                if (!matches) continue;
+
+                for (int n = 0; n < occasions.length(); n++) {
+                    String occasion = occasions.optString(n, "").trim();
+                    if (occasion.isEmpty()) continue;
+                    reports++;
+                    if (result.length() > 0) result.append("\n\n");
+                    result.append("الرواية ").append(number(reports)).append("\n")
+                            .append(occasion);
+                }
+            }
+
+            String message;
+            if (reports == 0) {
+                message = "لم يُدرج في المصدر المتاح سبب نزول لهذه الآية. "
+                        + "وهذا لا يعني بالضرورة عدم وجود سبب؛ وإنما يعني أن قاعدة البيانات "
+                        + "المستخدمة هنا لا تحتوي على رواية مرتبطة بهذه الآية.";
+            } else {
+                message = result.toString();
+            }
+
+            TextView body = text(message, 17, ink);
+            body.setGravity(Gravity.RIGHT | Gravity.TOP);
+            body.setTextIsSelectable(true);
+            body.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+            LinearLayout content = new LinearLayout(this);
+            content.setOrientation(LinearLayout.VERTICAL);
+            content.addView(text("سورة " + info(sura).optString("name")
+                    + " • الآية " + number(aya), 16, gold));
+            ScrollView scroll = new ScrollView(this);
+            scroll.addView(body);
+            content.addView(scroll, new LinearLayout.LayoutParams(-1, dp(360)));
+            content.addView(text(
+                    "المصدر: بيانات مبنية على كتاب «صحيح أسباب النزول: دراسة حديثية» "
+                            + "لإبراهيم محمد العلي. وقد تُذكر أكثر من رواية للآية.",
+                    12, ink));
+
+            new AlertDialog.Builder(this)
+                    .setTitle("أسباب النزول")
+                    .setView(content)
+                    .setPositiveButton("إغلاق", null)
+                    .show();
+        } catch (Exception e) {
+            toast("تعذر تحميل بيانات أسباب النزول");
+        }
+    }
+
+    // ===== مصحف الحفظ والتكرار =====
+
+    void showMemorizationSetup(int presetSurah, int presetAyah) {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(16), dp(8), dp(16), dp(4));
+
+        TextView surahLabel = text("اختر السورة", 15, ink);
+        form.addView(surahLabel);
+        Spinner surahPicker = new Spinner(this);
+        List<String> surahNames = new ArrayList<>();
+        for (int s = 1; s <= 114; s++) {
+            surahNames.add("سورة " + info(s).optString("name"));
+        }
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, surahNames);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        surahPicker.setAdapter(adapter);
+        surahPicker.setSelection(Math.max(0, Math.min(113, presetSurah - 1)));
+        form.addView(surahPicker);
+
+        EditText fromField = memorizationNumberField(
+                presetAyah > 0 ? String.valueOf(presetAyah) : "1", "من آية");
+        EditText toField = memorizationNumberField(
+                presetAyah > 0 ? String.valueOf(presetAyah) : "1", "إلى آية");
+        EditText repeatsField = memorizationNumberField("5", "عدد مرات التكرار");
+
+        form.addView(text("من آية", 14, ink));
+        form.addView(fromField);
+        form.addView(text("إلى آية", 14, ink));
+        form.addView(toField);
+        form.addView(text("عدد مرات تكرار المقطع (من ١ إلى ٥٠)", 14, ink));
+        form.addView(repeatsField);
+        form.addView(text("يمكنك اختيار آية واحدة أو مجموعة آيات متتالية. "
+                + "سيُعاد تشغيل المقطع كاملًا بالترتيب.", 12, gold));
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("مصحف الحفظ والتكرار")
+                .setView(form)
+                .setNegativeButton("إلغاء", null)
+                .setPositiveButton("ابدأ التكرار", null)
+                .create();
+
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    int sura = surahPicker.getSelectedItemPosition() + 1;
+                    int from, to, repeats;
+                    try {
+                        from = Integer.parseInt(fromField.getText().toString().trim());
+                        to = Integer.parseInt(toField.getText().toString().trim());
+                        repeats = Integer.parseInt(repeatsField.getText().toString().trim());
+                    } catch (Exception e) {
+                        toast("أدخل أرقام الآيات وعدد التكرار");
+                        return;
+                    }
+
+                    int total = info(sura).optInt("total_verses");
+                    if (from < 1 || to < from || to > total
+                            || repeats < 1 || repeats > 50) {
+                        toast("راجع نطاق الآيات وعدد مرات التكرار");
+                        return;
+                    }
+
+                    memorizeStartId = firstId(sura) + from - 1;
+                    memorizeEndId = firstId(sura) + to - 1;
+                    memorizeCyclesTotal = repeats;
+                    memorizeCyclesRemaining = repeats;
+                    memorizeMode = true;
+                    dialog.dismiss();
+                    toast("بدأ تكرار المقطع " + number(repeats) + " مرات");
+                    play(memorizeStartId);
+                }));
+        dialog.show();
+    }
+
+    EditText memorizationNumberField(String value, String hint) {
+        EditText field = new EditText(this);
+        field.setSingleLine(true);
+        field.setText(value);
+        field.setHint(hint);
+        field.setTextSize(17);
+        field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        field.setGravity(Gravity.CENTER);
+        field.setPadding(dp(10), dp(4), dp(10), dp(4));
+        return field;
     }
 
     void showTafsirDialog(int sura,int aya) {
