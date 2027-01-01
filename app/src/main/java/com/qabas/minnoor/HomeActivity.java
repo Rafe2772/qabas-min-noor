@@ -47,6 +47,7 @@ public class HomeActivity extends Activity {
         add(page, today);
 
         page.addView(text("الأقسام الرئيسة", 22, GREEN));
+        add(page, tile("🌿\\nآية اليوم", () -> open(TodayVerseActivity.class)));
         add(page, row(
                 tile("📖\nالقرآن الكريم", () -> open(QuranActivity.class)),
                 tile("📜\nالأحاديث النبوية", this::hadithMenu)));
