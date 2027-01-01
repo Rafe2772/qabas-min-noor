@@ -1083,30 +1083,58 @@ public class QuranActivity extends Activity {
     }
 
     void choose(int id) {
-        int s = suraOf(id);
-        int v = id - firstId(s) + 1;
+        int s=suraOf(id), v=id-firstId(s)+1;
+        String[] items={"تفسير ابن كثير","معاني كلمات الآية","إضافة / حذف من مفضلتي","مشاركة الآية كبطاقة","▶ استمع من هنا",marks().contains(id)?"حذف الفاصل":"حفظ فاصل"};
+        new AlertDialog.Builder(this).setTitle(name(id)).setItems(items,(d,w)->{
+            if(w==0) showTafsirDialog(s,v);
+            else if(w==1) showWordMeanings(s,v);
+            else if(w==2){toggleFavorite(id);toast("تم تحديث المفضلة");}
+            else if(w==3) shareVerseCard(s,v);
+            else if(w==4) play(id);
+            else {toggleMark(id);toast("تم تحديث الفواصل");turn(page,id);}
+        }).show();
+    }
 
-        String[] items = {
-                "▶ استمع من هنا",
-                "تفسير ابن كثير",
-                marks().contains(id) ? "حذف العلامة" : "إضافة علامة"
-        };
+    void showTafsirDialog(int sura,int aya) {
+        try {
+            JSONArray all=new JSONArray(read("tafsir/"+sura+".json")); String result="لم يتوفر التفسير.";
+            for(int i=0;i<all.length();i++){JSONObject t=all.optJSONObject(i);if(t!=null&&t.optInt("ayah")==aya){result=t.optString("text",result);break;}}
+            result=result.replaceAll("(?s)\\s*\\[\\[.*?\\]\\]","");
+            ScrollView sc=new ScrollView(this);TextView body=text(result,18,ink);body.setGravity(Gravity.START);sc.addView(body);
+            new AlertDialog.Builder(this).setTitle("تفسير ابن كثير").setView(sc).setPositiveButton("إغلاق",null).show();
+        } catch(Exception e){toast("تعذر تحميل التفسير");}
+    }
 
-        new AlertDialog.Builder(this)
-                .setTitle(name(id))
-                .setItems(items, (dialog, which) -> {
-                    if (which == 0) {
-                        play(id);
-                    } else if (which == 1) {
-                        startActivity(new Intent(this, QuranActivity.class)
-                                .putExtra("sura", s)
-                                .putExtra("aya", v));
-                    } else {
-                        toggleMark(id);
-                        turn(page, id);
-                    }
-                })
-                .show();
+    void showWordMeanings(int sura,int aya) {
+        try {
+            String verse=quran.getJSONArray(String.valueOf(sura)).getJSONObject(aya-1).getString("text");
+            String[] words=verse.split("\\s+");
+            new AlertDialog.Builder(this).setTitle("معاني كلمات الآية")
+                    .setItems(words,(d,w)->toast("الكلمة: "+words[w]+" — راجع تفسير الآية لفهم معناها في السياق."))
+                    .setPositiveButton("إغلاق",null).show();
+        } catch(Exception e){toast("تعذر عرض الكلمات");}
+    }
+
+    void shareVerseCard(int sura,int aya) {
+        try {
+            String verse=quran.getJSONArray(String.valueOf(sura)).getJSONObject(aya-1).getString("text");
+            int width=1080,height=1350; Bitmap bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+            Canvas canvas=new Canvas(bitmap);canvas.drawColor(Color.rgb(247,245,239));
+            Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setColor(Color.rgb(184,155,94));p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(5);
+            canvas.drawRoundRect(35,35,width-35,height-35,28,28,p);
+            p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setColor(Color.rgb(27,46,37));p.setTextSize(48);p.setTypeface(Typeface.create("serif",Typeface.NORMAL));
+            String[] ws=verse.split("\\s+");List<String> lines=new ArrayList<>();String line="";
+            for(String word:ws){String test=line.isEmpty()?word:line+" "+word;if(p.measureText(test)>900&&!line.isEmpty()){lines.add(line);line=word;}else line=test;}
+            if(!line.isEmpty())lines.add(line);int y=675-lines.size()*58/2;
+            for(String l:lines){canvas.drawText(l,540,y,p);y+=58;}
+            p.setTextSize(32);p.setColor(Color.rgb(184,155,94));canvas.drawText("سورة "+info(sura).optString("name")+" • آية "+number(aya),540,1080,p);
+            p.setTextSize(28);p.setColor(Color.rgb(27,46,37));canvas.drawText("قَبَس مِن نُور",540,1200,p);canvas.drawText("إعداد وتقديم أستاذ محمد رافع",540,1250,p);
+            File file=new File(getCacheDir(),"qabas-verse-"+sura+"-"+aya+".png");
+            try(FileOutputStream out=new FileOutputStream(file)){bitmap.compress(Bitmap.CompressFormat.PNG,100,out);}bitmap.recycle();
+            Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".fileprovider",file);
+            Intent share=new Intent(Intent.ACTION_SEND);share.setType("image/png");share.putExtra(Intent.EXTRA_STREAM,uri);share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(share,"مشاركة الآية"));
+        } catch(Exception e){toast("تعذرت مشاركة البطاقة");}
     }
 
     void resize(int step) {
