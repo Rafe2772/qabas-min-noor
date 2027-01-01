@@ -3,6 +3,8 @@ package com.qabas.minnoor;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.RippleDrawable;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.os.*;
@@ -182,6 +184,7 @@ public class HomeActivity extends Activity {
 
     LinearLayout row(View... items) {
         LinearLayout l = new LinearLayout(this);
+        l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         for (View item : items) {
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
             p.setMargins(dp(4), 0, dp(4), 0);
@@ -211,7 +214,7 @@ public class HomeActivity extends Activity {
         TextView t = text(label, 13, GREEN);
         t.setMinHeight(dp(58));
         t.setGravity(Gravity.CENTER);
-        t.setBackground(shape(CARD, CARD, 14));
+        t.setBackground(rippleShape(CARD, CARD, 14));
         t.setOnClickListener(v -> action.run());
         return t;
     }
@@ -221,10 +224,16 @@ public class HomeActivity extends Activity {
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setMinHeight(dp(94));
         t.setPadding(dp(8), dp(14), dp(8), dp(14));
-        t.setBackground(shape(CARD, GOLD, 18));
+        t.setBackground(rippleShape(CARD, GOLD, 18));
         t.setElevation(dp(1));
         t.setOnClickListener(v -> action.run());
         return t;
+    }
+
+    RippleDrawable rippleShape(int fill, int line, int radius) {
+        return new RippleDrawable(
+                ColorStateList.valueOf(0x338C7A45),
+                shape(fill, line, radius), null);
     }
 
     GradientDrawable shape(int fill, int line, int radius) {
